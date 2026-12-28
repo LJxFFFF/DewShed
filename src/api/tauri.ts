@@ -180,11 +180,11 @@ const DEMO_SCAN: ModScanResult = {
 
 export const api = {
   async getAppVersion(): Promise<string> {
-    if (!isTauriRuntime()) return "0.1.1";
+    if (!isTauriRuntime()) return "0.1.2";
     try {
       return await getVersion();
     } catch {
-      return "0.1.1";
+      return "0.1.2";
     }
   },
 
@@ -328,7 +328,7 @@ export const api = {
         format: "dewshed-modlist",
         schemaVersion: 1,
         exportedAt: "2026-12-28 15:00",
-        appVersion: "0.1.1",
+        appVersion: "0.1.2",
         profileName: "默认农场 (Mods)",
         profileDescription: "预览分享清单",
         profileIcon: "shed",

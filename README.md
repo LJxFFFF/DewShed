@@ -136,12 +136,10 @@ dewshed/
 
 ## 🗺️ 后续迭代计划（Roadmap）
 
-当前为 **v0.1.1 版本**，后续将持续打磨：
+当前为 **v0.1.2 版本**，后续将持续打磨：
 - [x] Mod 中文备注、自定义标签分类与批量启停
 - [x] 玩法方案一键克隆与导入/导出 Mod 分享清单
 - [ ] Nexus Mods 联动（Mod 封面预览与 `nxm://` 协议一键安装）
-- [ ] 多语言支持（简体中文 / 繁體中文 / English）
-- [ ] 应用内版本更新提醒
 
 欢迎提 [Issue](https://github.com/LJxFFFF/DewShed/issues) 或 Pull Request 一起把星露木屋做得更好！
 

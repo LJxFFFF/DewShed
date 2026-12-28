@@ -1,7 +1,7 @@
 {
   "name": "dewshed",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "description": "DewShed（星露木屋）— 跨平台星露谷物语 Mod 管理器 (Windows / macOS / Linux)",
   "type": "module",
