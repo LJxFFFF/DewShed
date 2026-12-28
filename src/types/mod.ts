@@ -148,8 +148,13 @@ export interface FarmerAvatar {
   hairColor: string;
   eyeColor: string;
   shirtColor: string;
+  shirtIndex: number | null;
+  shirtDyeable: boolean;
   hasHat: boolean;
+  hatIndex: number | null;
+  hatHidesHair: boolean;
   hatName: string | null;
+  portraitDataUrl: string | null;
 }
 
 export interface SaveFolderInfo {

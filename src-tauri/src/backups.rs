@@ -11,6 +11,7 @@ use zip::{ZipArchive, ZipWriter};
 
 use crate::discovery::default_saves_dir;
 use crate::models::{BackupFileInfo, FarmerAvatar, ModInfo, SaveFolderInfo, SaveModDependency};
+use crate::xnb::FarmerSpriteAssets;
 
 pub fn default_backup_dir() -> PathBuf {
     dirs::data_local_dir()
@@ -20,17 +21,24 @@ pub fn default_backup_dir() -> PathBuf {
         .join("SaveBackups")
 }
 
-pub fn list_saves(active_mods: &[ModInfo]) -> Vec<SaveFolderInfo> {
+pub fn list_saves(active_mods: &[ModInfo], game_dir: Option<&Path>) -> Vec<SaveFolderInfo> {
     let Some(saves_root) = default_saves_dir() else {
         return Vec::new();
     };
-    list_saves_in_dir(&saves_root, active_mods)
+    list_saves_in_dir(&saves_root, active_mods, game_dir)
 }
 
-pub fn list_saves_in_dir(saves_root: &Path, active_mods: &[ModInfo]) -> Vec<SaveFolderInfo> {
+pub fn list_saves_in_dir(
+    saves_root: &Path,
+    active_mods: &[ModInfo],
+    game_dir: Option<&Path>,
+) -> Vec<SaveFolderInfo> {
     if !saves_root.is_dir() {
         return Vec::new();
     }
+
+    // Load Stardew Valley's native Farmer XNB sprites once for all saves in this scan
+    let sprite_assets = game_dir.and_then(FarmerSpriteAssets::load_from_game_dir);
 
     let enabled_ids: HashSet<String> = active_mods
         .iter()
@@ -67,6 +75,7 @@ pub fn list_saves_in_dir(saves_root: &Path, active_mods: &[ModInfo]) -> Vec<Save
                 size_bytes,
                 &enabled_ids,
                 &enabled_names,
+                sprite_assets.as_ref(),
             );
             result.push(info);
         }
@@ -123,6 +132,7 @@ pub fn inspect_save_folder(
     size_bytes: u64,
     enabled_ids: &HashSet<String>,
     enabled_names: &[String],
+    sprite_assets: Option<&FarmerSpriteAssets>,
 ) -> SaveFolderInfo {
     let main_path = save_dir.join(folder_name);
     let info_path = save_dir.join("SaveGameInfo");
@@ -168,7 +178,10 @@ pub fn inspect_save_folder(
     let meta_src = info_xml.as_deref().or(main_xml.as_deref()).unwrap_or("");
     let farmer_name = extract_tag_text(meta_src, "name");
     let farm_name = extract_tag_text(meta_src, "farmName");
-    let farmer_avatar = parse_farmer_avatar(meta_src);
+    let mut farmer_avatar = parse_farmer_avatar(meta_src);
+    if let (Some(ref mut av), Some(assets)) = (&mut farmer_avatar, sprite_assets) {
+        av.portrait_data_url = assets.render_portrait_data_url(av);
+    }
     let money = extract_tag_text(meta_src, "money").and_then(|s| s.parse::<u64>().ok());
     let play_time_minutes = extract_tag_text(meta_src, "millisecondsPlayed")
         .and_then(|s| s.parse::<u64>().ok())
@@ -570,7 +583,7 @@ fn parse_farmer_avatar(xml: &str) -> Option<FarmerAvatar> {
         return None;
     }
 
-    let is_male = match extract_tag_text(xml, "gender") {
+    let is_male = match extract_tag_text(xml, "Gender").or_else(|| extract_tag_text(xml, "gender")) {
         Some(g) => !g.eq_ignore_ascii_case("female"),
         None => extract_tag_text(xml, "isMale")
             .map(|v| !v.eq_ignore_ascii_case("false"))
@@ -588,14 +601,12 @@ fn parse_farmer_avatar(xml: &str) -> Option<FarmerAvatar> {
         .unwrap_or(-1);
 
     let hair_color =
-        extract_rgb_hex(xml, "hairstyleColor").unwrap_or_else(|| "#8C4A27".to_string());
+        extract_rgb_hex(xml, "hairstyleColor").unwrap_or_else(|| "#C15A32".to_string());
     let eye_color =
-        extract_rgb_hex(xml, "newEyeColor").unwrap_or_else(|| "#3B2414".to_string());
-    let shirt_color = extract_rgb_hex(xml, "clothesColor")
-        .or_else(|| extract_rgb_hex(xml, "pantsColor"))
-        .unwrap_or_else(|| "#4B78B8".to_string());
+        extract_rgb_hex(xml, "newEyeColor").unwrap_or_else(|| "#7A4434".to_string());
 
-    let (has_hat, hat_name) = extract_hat_info(xml);
+    let (shirt_index, shirt_dyeable, shirt_color) = extract_shirt_info(xml);
+    let (has_hat, hat_index, hat_hides_hair, hat_name) = extract_hat_info(xml);
 
     Some(FarmerAvatar {
         is_male,
@@ -605,41 +616,77 @@ fn parse_farmer_avatar(xml: &str) -> Option<FarmerAvatar> {
         hair_color,
         eye_color,
         shirt_color,
+        shirt_index,
+        shirt_dyeable,
         has_hat,
+        hat_index,
+        hat_hides_hair,
         hat_name,
+        portrait_data_url: None,
     })
 }
 
-fn extract_rgb_hex(xml: &str, block_tag: &str) -> Option<String> {
-    let open = format!("<{}>", block_tag);
-    let close = format!("</{}>", block_tag);
+fn extract_shirt_info(xml: &str) -> (Option<i32>, bool, String) {
+    let fallback_color = extract_rgb_hex(xml, "pantsColor").unwrap_or_else(|| "#4B78B8".to_string());
+    if let Some(block) = extract_xml_block(xml, "shirtItem") {
+        let idx = extract_tag_text(block, "indexInTileSheet")
+            .and_then(|s| s.parse::<i32>().ok())
+            .or_else(|| {
+                extract_tag_text(block, "itemId")
+                    .or_else(|| extract_tag_text(block, "parentSheetIndex"))
+                    .and_then(|s| s.parse::<i32>().ok())
+                    .map(|id| if id >= 1000 { id - 1000 } else { id })
+            });
+        let dyeable = extract_tag_text(block, "dyeable")
+            .map(|v| v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        let color = extract_rgb_hex(block, "clothesColor").unwrap_or(fallback_color);
+        return (idx, dyeable, color);
+    }
+
+    let legacy_idx = extract_tag_text(xml, "shirt")
+        .and_then(|s| s.parse::<i32>().ok())
+        .filter(|&v| v >= 0);
+    (legacy_idx, false, fallback_color)
+}
+
+fn extract_xml_block<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{}>", tag);
+    let close = format!("</{}>", tag);
     let start = xml.find(&open)? + open.len();
     let rest = &xml[start..];
     let end = rest.find(&close)?;
-    let block = &rest[..end];
+    Some(&rest[..end])
+}
 
+fn extract_rgb_hex(xml: &str, block_tag: &str) -> Option<String> {
+    let block = extract_xml_block(xml, block_tag)?;
     let r = extract_tag_text(block, "R")?.parse::<u8>().ok()?;
     let g = extract_tag_text(block, "G")?.parse::<u8>().ok()?;
     let b = extract_tag_text(block, "B")?.parse::<u8>().ok()?;
     Some(format!("#{:02X}{:02X}{:02X}", r, g, b))
 }
 
-fn extract_hat_info(xml: &str) -> (bool, Option<String>) {
-    let Some(start) = xml.find("<hat>") else {
-        return (false, None);
+fn extract_hat_info(xml: &str) -> (bool, Option<i32>, bool, Option<String>) {
+    let Some(block) = extract_xml_block(xml, "hat") else {
+        return (false, None, false, None);
     };
-    let rest = &xml[start + "<hat>".len()..];
-    let Some(end) = rest.find("</hat>") else {
-        return (false, None);
-    };
-    let block = &rest[..end];
     if block.trim().is_empty() {
-        return (false, None);
+        return (false, None, false, None);
     }
+    let idx = extract_tag_text(block, "itemId")
+        .or_else(|| extract_tag_text(block, "which"))
+        .and_then(|s| s.parse::<i32>().ok());
+    let hides_hair = extract_tag_text(block, "skipHairDraw")
+        .map(|v| v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+        || extract_tag_text(block, "hairDrawType")
+            .map(|v| v.trim() == "2")
+            .unwrap_or(false);
     let name = extract_tag_text(block, "name")
         .or_else(|| extract_tag_text(block, "Name"))
         .or_else(|| extract_tag_text(block, "displayName"));
-    (true, name)
+    (true, idx, hides_hair, name)
 }
 
 pub fn list_backups(backup_dir: &Path) -> Vec<BackupFileInfo> {
@@ -849,7 +896,7 @@ mod tests {
         .unwrap();
 
         // 1. Without SVE enabled -> danger!
-        let saves_no_mods = list_saves_in_dir(&saves_dir, &[]);
+        let saves_no_mods = list_saves_in_dir(&saves_dir, &[], None);
         assert_eq!(saves_no_mods.len(), 1);
         let s = &saves_no_mods[0];
         assert_eq!(s.farmer_name.as_deref(), Some("小明"));
@@ -891,7 +938,7 @@ mod tests {
             mod_type: "content_pack".to_string(),
             issues: vec![],
         };
-        let saves_with_sve = list_saves_in_dir(&saves_dir, &[sve_mod]);
+        let saves_with_sve = list_saves_in_dir(&saves_dir, &[sve_mod], None);
         assert_eq!(saves_with_sve[0].mod_risk_level, "safe");
         assert!(saves_with_sve[0].detected_mods[0].active_in_current_profile);
     }

@@ -24,7 +24,8 @@ interface BackupsViewProps {
   backupDir: string;
   activeProfileName: string;
   loading: boolean;
-  onRefresh: () => void;
+  lastCheckedAt: string | null;
+  onRefresh: (manual?: boolean) => void;
   onToggleHideSave: (saveName: string, hide: boolean) => Promise<void>;
   onCreateBackup: (savePath: string) => Promise<void>;
   onRestoreBackup: (backupPath: string) => Promise<void>;
@@ -79,6 +80,7 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
   backupDir,
   activeProfileName,
   loading,
+  lastCheckedAt,
   onRefresh,
   onToggleHideSave,
   onCreateBackup,
@@ -134,14 +136,25 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
           )}
           <button
             type="button"
-            onClick={onRefresh}
+            onClick={() => onRefresh(true)}
             disabled={loading}
             className="pixel-btn pixel-btn-gold px-3 py-1.5 text-xs"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            <span>重新体检</span>
+            <span>{loading ? "正在体检..." : "重新体检"}</span>
           </button>
         </div>
+      </div>
+
+      {/* Live Scan Status Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-semibold" style={{ color: "var(--ink-muted)" }}>
+        <span>
+          {loading
+            ? "⏳ 正在重新读取本地存档、校验 XML 结构并比对当前方案 Mod..."
+            : lastCheckedAt
+              ? `✓ 上次实时体检：${lastCheckedAt}（切回窗口或点按钮自动更新）`
+              : "切回窗口或点击右上角「重新体检」即可实时刷新"}
+        </span>
       </div>
 
       {/* Beginner Knowledge Card: Save <-> Mod Relationship */}
@@ -225,7 +238,7 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
               : "未在系统默认存档目录检测到农场存档（首次开始新游戏睡过第一天后会出现在这里）"}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className={`space-y-3 transition-opacity duration-150 ${loading ? "opacity-60" : "opacity-100"}`}>
             {visibleSaves.map((save, idx) => {
               const isExpanded =
                 expandedSave[save.path] ?? save.modRiskLevel !== "safe";

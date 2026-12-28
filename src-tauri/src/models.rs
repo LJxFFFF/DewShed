@@ -249,8 +249,13 @@ pub struct FarmerAvatar {
     pub hair_color: String,
     pub eye_color: String,
     pub shirt_color: String,
+    pub shirt_index: Option<i32>,
+    pub shirt_dyeable: bool,
     pub has_hat: bool,
+    pub hat_index: Option<i32>,
+    pub hat_hides_hair: bool,
     pub hat_name: Option<String>,
+    pub portrait_data_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

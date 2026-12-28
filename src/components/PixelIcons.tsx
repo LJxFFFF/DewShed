@@ -214,14 +214,33 @@ const STARDEW_SKIN_TONES: { base: string; shade: string; blush: string }[] = [
 ];
 
 /**
- * Renders a crisp 16x16 Stardew-style pixel portrait synthesized from the farmer's
- * real SaveGameInfo appearance (skin tone, hair color, eye color, hairstyle, gender, hat, outfit).
+ * Renders the authentic in-game Stardew Valley farmer sprite portrait decoded at runtime
+ * from the user's own local game `.xnb` files (with a crisp pixel SVG fallback if game path isn't set).
  */
 export const FarmerAvatarSprite: React.FC<{
   avatar: FarmerAvatar | null;
   size?: number;
   className?: string;
 }> = ({ avatar, size = 48, className = "" }) => {
+  if (avatar?.portraitDataUrl) {
+    return (
+      <img
+        src={avatar.portraitDataUrl}
+        alt="农夫头像"
+        width={size}
+        height={size}
+        draggable={false}
+        className={className}
+        style={{
+          width: size,
+          height: size,
+          imageRendering: "pixelated",
+          objectFit: "contain",
+        }}
+      />
+    );
+  }
+
   const skinIdx = avatar ? avatar.skin % STARDEW_SKIN_TONES.length : 0;
   const skin = STARDEW_SKIN_TONES[skinIdx];
   const hairColor = avatar?.hairColor || "#8C4A27";

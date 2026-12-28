@@ -70,6 +70,7 @@ export const App: React.FC = () => {
   const [loadingMods, setLoadingMods] = useState(false);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [loadingBackups, setLoadingBackups] = useState(false);
+  const [lastSavesCheckedAt, setLastSavesCheckedAt] = useState<string | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [busyFolder, setBusyFolder] = useState<string | null>(null);
@@ -96,21 +97,45 @@ export const App: React.FC = () => {
     document.documentElement.setAttribute("data-theme", settings.theme);
   }, [settings.theme]);
 
-  const refreshBackups = useCallback(async () => {
-    setLoadingBackups(true);
-    try {
-      const [s, b, dir] = await Promise.all([
-        api.listSaveFolders(),
-        api.listSaveBackups(),
-        api.getBackupDir(),
-      ]);
-      setSaves(s);
-      setBackups(b);
-      setBackupDir(dir);
-    } finally {
-      setLoadingBackups(false);
-    }
-  }, []);
+  const refreshBackups = useCallback(
+    async (manual = false) => {
+      setLoadingBackups(true);
+      const started = Date.now();
+      try {
+        const [s, b, dir] = await Promise.all([
+          api.listSaveFolders(),
+          api.listSaveBackups(),
+          api.getBackupDir(),
+        ]);
+        // Keep spinner visibly smooth on manual click so user gets unmistakable feedback
+        if (manual) {
+          const elapsed = Date.now() - started;
+          if (elapsed < 420) {
+            await new Promise((r) => window.setTimeout(r, 420 - elapsed));
+          }
+        }
+        setSaves(s);
+        setBackups(b);
+        setBackupDir(dir);
+        const nowStr = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+        setLastSavesCheckedAt(nowStr);
+        if (manual) {
+          pushToast(
+            "success",
+            "存档体检完成",
+            `已重新扫描 ${s.length} 个存档，并比对当前方案 Mod 兼容性`,
+          );
+        }
+      } catch (e) {
+        if (manual) {
+          pushToast("error", "存档体检失败", String(e));
+        }
+      } finally {
+        setLoadingBackups(false);
+      }
+    },
+    [pushToast],
+  );
 
   const refreshCore = useCallback(async () => {
     setLoadingMods(true);
@@ -579,6 +604,7 @@ export const App: React.FC = () => {
               backupDir={backupDir}
               activeProfileName={activeProfileName}
               loading={loadingBackups}
+              lastCheckedAt={lastSavesCheckedAt}
               onRefresh={refreshBackups}
               onToggleHideSave={handleToggleHideSave}
               onCreateBackup={handleCreateBackup}

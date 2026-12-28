@@ -8,6 +8,7 @@ mod mods;
 mod profiles;
 mod semver;
 mod updates;
+mod xnb;
 
 use std::path::PathBuf;
 
@@ -218,7 +219,8 @@ fn list_save_folders() -> Vec<SaveFolderInfo> {
         .mods_path
         .map(|p| mods::scan_mods(&PathBuf::from(p), env.smapi_version.as_deref()).mods)
         .unwrap_or_default();
-    backups::list_saves(&active_mods)
+    let game_dir = env.game_path.as_deref().map(PathBuf::from);
+    backups::list_saves(&active_mods, game_dir.as_deref())
 }
 
 #[tauri::command]
