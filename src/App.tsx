@@ -66,7 +66,7 @@ export const App: React.FC = () => {
   const [saves, setSaves] = useState<SaveFolderInfo[]>([]);
   const [backups, setBackups] = useState<BackupFileInfo[]>([]);
   const [backupDir, setBackupDir] = useState<string>("");
-  const [appVersion, setAppVersion] = useState<string>("0.1.0");
+  const [appVersion, setAppVersion] = useState<string>("0.1.1");
 
   const [loadingMods, setLoadingMods] = useState(false);
   const [loadingLogs, setLoadingLogs] = useState(false);
