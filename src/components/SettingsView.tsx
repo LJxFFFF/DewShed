@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  Copy,
   ExternalLink,
   FolderOpen,
   FolderSearch,
@@ -7,29 +8,35 @@ import {
   RefreshCw,
   Sun,
 } from "lucide-react";
-import type { AppSettings, GameEnvironment } from "../types/mod";
+import type { AppSettings, GameEnvironment, ModScanResult } from "../types/mod";
 import { ShedIcon, StardropIcon } from "./PixelIcons";
 
 interface SettingsViewProps {
   env: GameEnvironment | null;
   settings: AppSettings;
+  scan: ModScanResult;
+  appVersion: string;
   onPickGamePath: () => void;
   onSelectCandidate: (path: string) => void;
   onRefreshEnv: () => void;
   onToggleTheme: () => void;
   onOpenFolder: (path: string) => void;
   onOpenExternalUrl: (url: string) => void;
+  onDiagnosticsCopied: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   env,
   settings,
+  scan,
+  appVersion,
   onPickGamePath,
   onSelectCandidate,
   onRefreshEnv,
   onToggleTheme,
   onOpenFolder,
   onOpenExternalUrl,
+  onDiagnosticsCopied,
 }) => {
   const platformName =
     env?.platform === "macos"
@@ -40,6 +47,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const openFolderLabel =
     env?.platform === "macos" ? "在访达中查看" : "打开所在文件夹";
+
+  const handleCopyDiagnostics = async () => {
+    // Strictly privacy-safe summary: no local file paths, usernames, or save names
+    const summary = [
+      `DewShed: v${appVersion}`,
+      `Platform: ${platformName}`,
+      `SMAPI: ${env?.smapiInstalled ? (env.smapiVersion ? `v${env.smapiVersion}` : "Installed") : "Not installed"}`,
+      `Active Mods: ${scan.enabledCount} enabled / ${scan.totalCount} total (${scan.issueCount} issues)`,
+      `Profiles: ${settings.profiles.length}`,
+      `Theme: ${settings.theme}`,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(summary);
+      onDiagnosticsCopied();
+    } catch {
+      // ignore
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -221,6 +246,77 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             当前：{settings.theme === "day" ? "晴日牧场" : "萤火夏夜"}（点击切换）
           </span>
         </button>
+      </div>
+
+      {/* About DewShed & Privacy-Safe Diagnostics */}
+      <div className="wood-panel flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="flex items-center gap-3">
+          <div
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md"
+            style={{
+              backgroundColor: "#34568A",
+              border: "2.5px solid var(--wood-highlight)",
+            }}
+          >
+            <ShedIcon size={30} />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-extrabold">关于 DewShed · 星露木屋</h3>
+              <span
+                className="pixel-mono rounded px-2 py-0.5 text-[11px] font-extrabold"
+                style={{
+                  backgroundColor: "var(--parchment-soft)",
+                  border: "1px solid var(--wood-border)",
+                  color: "var(--ink-primary)",
+                }}
+              >
+                v{appVersion}
+              </span>
+              <span
+                className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                style={{
+                  backgroundColor: "rgba(88, 166, 56, 0.16)",
+                  color: "var(--grass-green)",
+                }}
+              >
+                MIT 开源
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs" style={{ color: "var(--ink-muted)" }}>
+              遇到问题排查或反馈 Bug 时，可复制下方脱敏环境信息（不含本地路径与隐私）
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyDiagnostics}
+            className="pixel-btn pixel-btn-wood px-3 py-1.5 text-xs"
+          >
+            <Copy size={13} />
+            <span>复制诊断信息</span>
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onOpenExternalUrl("https://github.com/LJxFFFF/DewShed/releases")
+            }
+            className="pixel-btn pixel-btn-wood px-3 py-1.5 text-xs"
+          >
+            <ExternalLink size={13} />
+            <span>检查软件新版</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenExternalUrl("https://github.com/LJxFFFF/DewShed")}
+            className="pixel-btn pixel-btn-wood px-3 py-1.5 text-xs"
+          >
+            <ExternalLink size={13} />
+            <span>GitHub</span>
+          </button>
+        </div>
       </div>
     </div>
   );

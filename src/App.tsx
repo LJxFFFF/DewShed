@@ -66,6 +66,7 @@ export const App: React.FC = () => {
   const [saves, setSaves] = useState<SaveFolderInfo[]>([]);
   const [backups, setBackups] = useState<BackupFileInfo[]>([]);
   const [backupDir, setBackupDir] = useState<string>("");
+  const [appVersion, setAppVersion] = useState<string>("0.1.0");
 
   const [loadingMods, setLoadingMods] = useState(false);
   const [loadingLogs, setLoadingLogs] = useState(false);
@@ -170,6 +171,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     refreshCore();
     refreshLogs();
+    api.getAppVersion().then(setAppVersion).catch(() => {});
   }, [refreshCore, refreshLogs]);
 
   // Real-time refresh when switching to Save Management or Logs tabs
@@ -527,6 +529,7 @@ export const App: React.FC = () => {
         theme={settings.theme}
         onToggleTheme={handleToggleTheme}
         platform={env?.platform ?? "windows"}
+        appVersion={appVersion}
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -617,12 +620,17 @@ export const App: React.FC = () => {
             <SettingsView
               env={env}
               settings={settings}
+              scan={scan}
+              appVersion={appVersion}
               onPickGamePath={handlePickGamePath}
               onSelectCandidate={handleSelectCandidate}
               onRefreshEnv={refreshCore}
               onToggleTheme={handleToggleTheme}
               onOpenFolder={handleOpenFolder}
               onOpenExternalUrl={handleOpenExternalUrl}
+              onDiagnosticsCopied={() =>
+                pushToast("success", "已复制脱敏诊断信息", "不含本地路径与隐私，可直接用于问题反馈")
+              }
             />
           )}
 

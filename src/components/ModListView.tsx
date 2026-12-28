@@ -355,23 +355,7 @@ export const ModListView: React.FC<ModListViewProps> = ({
         </div>
       )}
 
-      {/* Summary Cards Row */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Mod 总数" value={scan.totalCount} accent="var(--ink-primary)" />
-        <StatCard label="已启用" value={scan.enabledCount} accent="var(--grass-green)" />
-        <StatCard
-          label="依赖 / 冲突异常"
-          value={scan.issueCount}
-          accent={scan.issueCount > 0 ? "var(--berry-red)" : "var(--ink-muted)"}
-        />
-        <StatCard
-          label="可更新版本"
-          value={updateCount}
-          accent={updateCount > 0 ? "var(--honey-gold-dark)" : "var(--ink-muted)"}
-        />
-      </div>
-
-      {/* Search & Filter Toolbar */}
+      {/* Search & Filter Toolbar (compact, zero duplicate stat cards) */}
       <div className="wood-panel flex flex-wrap items-center justify-between gap-3 p-3">
         <div
           className="flex min-w-[220px] flex-1 items-center gap-2 rounded-md px-3 py-1.5"
@@ -403,6 +387,8 @@ export const ModListView: React.FC<ModListViewProps> = ({
             ] as [FilterMode, string][]
           ).map(([key, label]) => {
             const active = filter === key;
+            const highlightIssue = key === "issues" && scan.issueCount > 0 && !active;
+            const highlightUpdate = key === "updates" && updateCount > 0 && !active;
             return (
               <button
                 key={key}
@@ -415,10 +401,22 @@ export const ModListView: React.FC<ModListViewProps> = ({
                         backgroundColor: "var(--wood-border)",
                         color: "#FFF4DC",
                       }
-                    : {
-                        backgroundColor: "var(--parchment-soft)",
-                        color: "var(--ink-secondary)",
-                      }
+                    : highlightIssue
+                      ? {
+                          backgroundColor: "rgba(217, 75, 67, 0.15)",
+                          color: "var(--berry-red)",
+                          border: "1.5px solid var(--berry-red)",
+                        }
+                      : highlightUpdate
+                        ? {
+                            backgroundColor: "rgba(230, 162, 53, 0.2)",
+                            color: "var(--ink-primary)",
+                            border: "1.5px solid var(--honey-gold)",
+                          }
+                        : {
+                            backgroundColor: "var(--parchment-soft)",
+                            color: "var(--ink-secondary)",
+                          }
                 }
               >
                 {label}
@@ -644,21 +642,3 @@ export const ModListView: React.FC<ModListViewProps> = ({
     </div>
   );
 };
-
-const StatCard: React.FC<{ label: string; value: number; accent: string }> = ({
-  label,
-  value,
-  accent,
-}) => (
-  <div className="wood-panel flex flex-col justify-between px-4 py-3">
-    <span className="text-xs font-bold" style={{ color: "var(--ink-muted)" }}>
-      {label}
-    </span>
-    <span
-      className="pixel-mono mt-1 text-2xl font-extrabold"
-      style={{ color: accent }}
-    >
-      {value}
-    </span>
-  </div>
-);

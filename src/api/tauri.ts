@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -163,6 +164,15 @@ const DEMO_SCAN: ModScanResult = {
 };
 
 export const api = {
+  async getAppVersion(): Promise<string> {
+    if (!isTauriRuntime()) return "0.1.0";
+    try {
+      return await getVersion();
+    } catch {
+      return "0.1.0";
+    }
+  },
+
   async getSettings(): Promise<AppSettings> {
     if (!isTauriRuntime()) return structuredClone(DEMO_SETTINGS);
     return invoke<AppSettings>("get_settings");

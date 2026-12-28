@@ -110,6 +110,9 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 # 4. 打包当前平台正式安装包
 npm run tauri build
+
+# 5. 发新版时一键同步全项目版本号（如 0.1.1）
+npm run bump 0.1.1
 ```
 
 ### 仓库目录结构（源码与依赖分离）

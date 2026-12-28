@@ -22,6 +22,7 @@ interface SidebarProps {
   theme: "day" | "night";
   onToggleTheme: () => void;
   platform: string;
+  appVersion: string;
 }
 
 const NAV_ITEMS: { id: NavTab; label: string; hint: string; icon: React.ReactNode }[] = [
@@ -43,6 +44,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   theme,
   onToggleTheme,
   platform,
+  appVersion,
 }) => {
   const platformLabel =
     platform === "macos" ? "macOS" : platform === "linux" ? "Linux" : "Windows";
@@ -209,13 +211,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>{theme === "day" ? "萤火夏夜" : "晴日牧场"}</span>
           </button>
           <span
-            className="pixel-mono rounded-md px-2 py-2 text-[11px] font-bold"
+            className="pixel-mono rounded-md px-2 py-2 text-[10px] font-bold"
             style={{
               backgroundColor: "var(--wood-sidebar-dark)",
               color: "#E8BC7C",
             }}
+            title={`DewShed v${appVersion} (${platformLabel})`}
           >
-            {platformLabel}
+            v{appVersion} · {platformLabel === "Windows" ? "Win" : platformLabel}
           </span>
         </div>
       </div>

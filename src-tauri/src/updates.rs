@@ -67,7 +67,7 @@ pub async fn check_mod_updates(
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
-        .user_agent("DewShed/0.1.0")
+        .user_agent(concat!("DewShed/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| format!("初始化网络客户端失败: {}", e))?;
 

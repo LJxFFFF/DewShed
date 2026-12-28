@@ -93,7 +93,7 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
   const [pendingRestore, setPendingRestore] = useState<BackupFileInfo | null>(null);
   const [expandedSave, setExpandedSave] = useState<Record<string, boolean>>({});
   const [detailModalSave, setDetailModalSave] = useState<SaveFolderInfo | null>(null);
-  const [showModRelationTip, setShowModRelationTip] = useState(true);
+  const [showModRelationTip, setShowModRelationTip] = useState(false);
   const [showHiddenDrawer, setShowHiddenDrawer] = useState(false);
 
   const hiddenSet = new Set(hiddenSaves);
@@ -396,45 +396,16 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-2">
+                    {/* Action Buttons: clear primary vs compact icon secondary actions */}
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setDetailModalSave(save)}
-                        className="pixel-btn pixel-btn-gold px-2.5 py-1.5 text-xs"
+                        className="pixel-btn pixel-btn-gold px-3 py-1.5 text-xs"
                         title="查看齐先生核桃房 11 项完美度追踪器与详细收集进度"
                       >
                         <Trophy size={13} />
                         <span>完美度详情</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(save.path)}
-                        className="pixel-btn pixel-btn-wood px-2.5 py-1.5 text-xs"
-                      >
-                        {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                        <span>{isExpanded ? "收起体检" : "存档体检"}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenFolder(save.path)}
-                        className="pixel-btn pixel-btn-wood px-2.5 py-1.5 text-xs"
-                        title="在系统文件管理器中查看该存档文件夹"
-                      >
-                        <FolderOpen size={13} />
-                        <span>查看文件</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onToggleHideSave(save.name, true)}
-                        className="pixel-btn pixel-btn-wood px-2.5 py-1.5 text-xs"
-                        title="仅在 DewShed 列表中隐藏并静音错误提示，绝不删除或修改原存档文件（防 Steam 云存档反复同步）"
-                      >
-                        <EyeOff size={13} />
-                        <span>隐藏</span>
                       </button>
 
                       <button
@@ -445,6 +416,36 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
                       >
                         <Archive size={13} />
                         <span>{busyPath === save.path ? "备份中..." : "立即备份"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(save.path)}
+                        className="pixel-btn pixel-btn-wood px-2.5 py-1.5 text-xs"
+                        title={isExpanded ? "收起存档完整性与 Mod 依赖体检" : "展开查看存档完整性与 Mod 依赖体检"}
+                      >
+                        {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                        <span>体检</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onOpenFolder(save.path)}
+                        className="pixel-btn pixel-btn-wood p-1.5 text-xs"
+                        title="在系统文件管理器中查看该存档文件夹"
+                        aria-label="查看存档文件夹"
+                      >
+                        <FolderOpen size={14} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onToggleHideSave(save.name, true)}
+                        className="pixel-btn pixel-btn-wood p-1.5 text-xs"
+                        title="仅在 DewShed 列表中隐藏并静音报错，绝不删改原存档文件"
+                        aria-label="隐藏此存档"
+                      >
+                        <EyeOff size={14} />
                       </button>
                     </div>
                   </div>
