@@ -73,6 +73,8 @@ jobs:
             - 📖 **内置小白图文使用说明**与新手 3 步快速上手引导
 
             > 展开下方 **Assets** 下载对应系统的安装包即可使用！
+            >
+            > 🍎 **macOS 首次打开提示**：由于个人开源软件未购买 Apple 公证证书，如首次打开提示“Apple 无法验证”，请在 **系统设置 → 隐私与安全性** 点击 **「仍要打开」**，或拖进应用程序后在终端运行一次 `xattr -cr /Applications/DewShed.app`。
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

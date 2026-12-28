@@ -15,7 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { BackupFileInfo, SaveFolderInfo } from "../types/mod";
-import { ChickenIcon, WoodenChestIcon } from "./PixelIcons";
+import { ChickenIcon, FarmerAvatarSprite, WoodenChestIcon } from "./PixelIcons";
 
 interface BackupsViewProps {
   saves: SaveFolderInfo[];
@@ -42,6 +42,34 @@ function formatPlayTime(minutes: number | null): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return h > 0 ? `${h} 小时 ${m} 分钟` : `${m} 分钟`;
+}
+
+function getFarmTypeBadge(farmTypeId: string | null, label: string | null): {
+  text: string;
+  bg: string;
+  border: string;
+} | null {
+  if (!label) return null;
+  switch (farmTypeId) {
+    case "0":
+      return { text: `🏞️ ${label}`, bg: "rgba(88, 166, 56, 0.18)", border: "#58A638" };
+    case "1":
+      return { text: `🌊 ${label}`, bg: "rgba(75, 142, 199, 0.18)", border: "#4B8EC7" };
+    case "2":
+      return { text: `🌲 ${label}`, bg: "rgba(62, 148, 70, 0.2)", border: "#3E9446" };
+    case "3":
+      return { text: `⛰️ ${label}`, bg: "rgba(180, 128, 76, 0.2)", border: "#B4804C" };
+    case "4":
+      return { text: `🦇 ${label}`, bg: "rgba(132, 84, 199, 0.2)", border: "#8454C7" };
+    case "5":
+      return { text: `🏕️ ${label}`, bg: "rgba(230, 162, 53, 0.2)", border: "#E6A235" };
+    case "6":
+      return { text: `🏖️ ${label}`, bg: "rgba(56, 178, 172, 0.2)", border: "#38B2AC" };
+    case "MeadowlandsFarm":
+      return { text: `🌾 ${label}`, bg: "rgba(104, 189, 68, 0.2)", border: "#68BD44" };
+    default:
+      return { text: `🗺️ ${label}`, bg: "rgba(132, 84, 199, 0.2)", border: "var(--stardrop-purple)" };
+  }
 }
 
 export const BackupsView: React.FC<BackupsViewProps> = ({
@@ -87,9 +115,9 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
         <div>
           <h2 className="text-lg font-extrabold">存档管理与安全体检</h2>
           <p className="mt-0.5 text-xs" style={{ color: "var(--ink-secondary)" }}>
-            自动检查每个农场存档的日期/完整性以及{" "}
-            <strong>必需扩展 Mod 依赖</strong>，并与当前方案「
-            <span className="font-bold">{activeProfileName}</span>」实时比对防坏档。
+            实时同步并按<strong>最近游玩时间倒序</strong>展示农场与农夫头像，自动检查{" "}
+            <strong>必需扩展 Mod 依赖</strong>并与当前方案「
+            <span className="font-bold">{activeProfileName}</span>」比对防坏档。
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -198,13 +226,17 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
           </div>
         ) : (
           <div className="space-y-3">
-            {visibleSaves.map((save) => {
+            {visibleSaves.map((save, idx) => {
               const isExpanded =
                 expandedSave[save.path] ?? save.modRiskLevel !== "safe";
               const isDanger = save.modRiskLevel === "danger";
               const isCaution = save.modRiskLevel === "caution";
               const missingMods = save.detectedMods.filter(
                 (m) => !m.activeInCurrentProfile,
+              );
+              const farmTypeBadge = getFarmTypeBadge(
+                save.farmTypeId,
+                save.farmTypeLabel,
               );
 
               return (
@@ -221,11 +253,51 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
                 >
                   {/* Save Summary Row */}
                   <div className="flex flex-wrap items-start justify-between gap-3 p-4">
+                    {/* Farmer Pixel Portrait */}
+                    <div
+                      className="flex h-15 w-15 shrink-0 items-center justify-center rounded-md"
+                      style={{
+                        backgroundColor: "var(--parchment-soft)",
+                        border: "2.5px solid var(--wood-border)",
+                        boxShadow: "inset 0 2px 0 rgba(255,255,255,0.35), 0 2px 0 var(--wood-border-dark)",
+                      }}
+                      title={
+                        save.farmerAvatar?.hatName
+                          ? `农夫头像（佩戴：${save.farmerAvatar.hatName}）`
+                          : "根据存档外貌生成的农夫像素头像"
+                      }
+                    >
+                      <FarmerAvatarSprite avatar={save.farmerAvatar} size={50} />
+                    </div>
+
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <h4 className="text-base font-extrabold">
                           {save.farmName ? `${save.farmName}农场` : save.name}
                         </h4>
+                        {idx === 0 && visibleSaves.length > 1 && (
+                          <span
+                            className="rounded px-1.5 py-0.5 text-[10px] font-extrabold"
+                            style={{
+                              backgroundColor: "var(--honey-gold)",
+                              color: "#3d1f0a",
+                            }}
+                          >
+                            最近游玩
+                          </span>
+                        )}
+                        {farmTypeBadge && (
+                          <span
+                            className="rounded px-2 py-0.5 text-[11px] font-extrabold"
+                            style={{
+                              backgroundColor: farmTypeBadge.bg,
+                              border: `1px solid ${farmTypeBadge.border}`,
+                              color: "var(--ink-primary)",
+                            }}
+                          >
+                            {farmTypeBadge.text}
+                          </span>
+                        )}
                         {save.farmerName && (
                           <span
                             className="rounded px-2 py-0.5 text-xs font-bold"
@@ -499,29 +571,45 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
                     key={save.path}
                     className="wood-panel-soft flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"
                   >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
-                        <span>{save.farmName ? `${save.farmName}农场` : save.name}</span>
-                        {save.farmerName && (
-                          <span className="font-normal" style={{ color: "var(--ink-muted)" }}>
-                            ({save.farmerName})
-                          </span>
-                        )}
-                        <span
-                          className="rounded px-1.5 py-0.5 text-[10px] font-bold"
-                          style={{
-                            backgroundColor: "rgba(154, 110, 74, 0.16)",
-                            color: "var(--ink-muted)",
-                          }}
-                        >
-                          已忽略报错
-                        </span>
-                      </div>
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <div
-                        className="pixel-mono mt-0.5 text-[11px]"
-                        style={{ color: "var(--ink-muted)" }}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded"
+                        style={{
+                          backgroundColor: "var(--parchment)",
+                          border: "1.5px solid var(--wood-border)",
+                        }}
                       >
-                        目录: {save.name} · {formatBytes(save.sizeBytes)}
+                        <FarmerAvatarSprite avatar={save.farmerAvatar} size={30} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+                          <span>{save.farmName ? `${save.farmName}农场` : save.name}</span>
+                          {save.farmTypeLabel && (
+                            <span className="text-[10px] font-bold" style={{ color: "var(--ink-secondary)" }}>
+                              [{save.farmTypeLabel}]
+                            </span>
+                          )}
+                          {save.farmerName && (
+                            <span className="font-normal" style={{ color: "var(--ink-muted)" }}>
+                              ({save.farmerName})
+                            </span>
+                          )}
+                          <span
+                            className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                            style={{
+                              backgroundColor: "rgba(154, 110, 74, 0.16)",
+                              color: "var(--ink-muted)",
+                            }}
+                          >
+                            已忽略报错
+                          </span>
+                        </div>
+                        <div
+                          className="pixel-mono mt-0.5 text-[11px]"
+                          style={{ color: "var(--ink-muted)" }}
+                        >
+                          目录: {save.name} · 更新于 {save.modifiedAt} · {formatBytes(save.sizeBytes)}
+                        </div>
                       </div>
                     </div>
 

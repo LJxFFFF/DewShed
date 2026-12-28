@@ -1,4 +1,5 @@
 import React from "react";
+import type { FarmerAvatar } from "../types/mod";
 
 interface IconProps {
   size?: number;
@@ -195,4 +196,128 @@ export const ProfileBadgeIcon: React.FC<{ icon: string; size?: number; className
     default:
       return <JunimoIcon size={size} color="green" className={className} />;
   }
+};
+
+const STARDEW_SKIN_TONES: { base: string; shade: string; blush: string }[] = [
+  { base: "#FFCCA0", shade: "#E5A576", blush: "#F29898" }, // 0 classic warm peach
+  { base: "#FFE0BD", shade: "#E8BA90", blush: "#F5A8AA" }, // 1 fair cream
+  { base: "#F2B686", shade: "#CF8E5D", blush: "#E58A82" }, // 2 sunlit tan
+  { base: "#D69062", shade: "#B06D43", blush: "#C9756C" }, // 3 golden caramel
+  { base: "#AE6D44", shade: "#874F2D", blush: "#9E5A4F" }, // 4 warm bronze
+  { base: "#7D4A2E", shade: "#5B321C", blush: "#784135" }, // 5 rich cocoa
+  { base: "#F7D3B0", shade: "#D6AA82", blush: "#EC9A9E" }, // 6 soft ivory
+  { base: "#E3B88C", shade: "#BD9166", blush: "#D98E86" }, // 7 warm olive
+  { base: "#B8D6A4", shade: "#8EB07A", blush: "#A0BE8E" }, // 8 forest sprite green (Stardew fun skin)
+  { base: "#B4D4EE", shade: "#89B0D1", blush: "#9ABDE0" }, // 9 frost blue
+  { base: "#DFC0EC", shade: "#B995CA", blush: "#CFA6DC" }, // 10 stardrop lavender
+  { base: "#9C5B3B", shade: "#763F24", blush: "#8E4B3B" }, // 11 chestnut
+];
+
+/**
+ * Renders a crisp 16x16 Stardew-style pixel portrait synthesized from the farmer's
+ * real SaveGameInfo appearance (skin tone, hair color, eye color, hairstyle, gender, hat, outfit).
+ */
+export const FarmerAvatarSprite: React.FC<{
+  avatar: FarmerAvatar | null;
+  size?: number;
+  className?: string;
+}> = ({ avatar, size = 48, className = "" }) => {
+  const skinIdx = avatar ? avatar.skin % STARDEW_SKIN_TONES.length : 0;
+  const skin = STARDEW_SKIN_TONES[skinIdx];
+  const hairColor = avatar?.hairColor || "#8C4A27";
+  const eyeColor = avatar?.eyeColor || "#3B2414";
+  const shirtColor = avatar?.shirtColor || "#4B78B8";
+  const isLongHair = avatar ? !avatar.isMale || avatar.hair % 3 === 2 : false;
+  const hasHat = avatar?.hasHat ?? false;
+  const hasGlasses = avatar ? avatar.accessory >= 19 && avatar.accessory <= 25 : false;
+  const hasBeard = avatar ? avatar.isMale && avatar.accessory >= 0 && avatar.accessory <= 5 : false;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      shapeRendering="crispEdges"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Back long hair layer */}
+      {isLongHair && (
+        <>
+          <rect x="3" y="5" width="10" height="8" fill={hairColor} />
+          <rect x="2" y="7" width="1" height="6" fill={hairColor} />
+          <rect x="13" y="7" width="1" height="6" fill={hairColor} />
+        </>
+      )}
+
+      {/* Shoulders / Farmer Overalls & Shirt */}
+      <rect x="3" y="12" width="10" height="4" fill={shirtColor} />
+      <rect x="4" y="13" width="2" height="3" fill="#3B5B8C" />
+      <rect x="10" y="13" width="2" height="3" fill="#3B5B8C" />
+      <rect x="6" y="14" width="4" height="2" fill="#3B5B8C" />
+      <rect x="6" y="12" width="4" height="1" fill={skin.shade} />
+
+      {/* Neck & Head */}
+      <rect x="7" y="11" width="2" height="2" fill={skin.shade} />
+      <rect x="4" y="4" width="8" height="7" fill={skin.base} />
+      <rect x="5" y="11" width="6" height="1" fill={skin.shade} />
+      {/* Ears */}
+      <rect x="3" y="7" width="1" height="2" fill={skin.shade} />
+      <rect x="12" y="7" width="1" height="2" fill={skin.shade} />
+
+      {/* Eyes */}
+      <rect x="5" y="7" width="1" height="2" fill="#FFFFFF" />
+      <rect x="6" y="7" width="1" height="2" fill={eyeColor} />
+      <rect x="10" y="7" width="1" height="2" fill="#FFFFFF" />
+      <rect x="9" y="7" width="1" height="2" fill={eyeColor} />
+
+      {/* Rosy Cheeks & Mouth */}
+      <rect x="4" y="9" width="1" height="1" fill={skin.blush} />
+      <rect x="11" y="9" width="1" height="1" fill={skin.blush} />
+      <rect x="7" y="10" width="2" height="1" fill={skin.shade} />
+
+      {/* Optional Beard */}
+      {hasBeard && (
+        <>
+          <rect x="5" y="10" width="6" height="2" fill={hairColor} />
+          <rect x="6" y="11" width="4" height="1" fill={hairColor} />
+        </>
+      )}
+
+      {/* Optional Pixel Glasses */}
+      {hasGlasses && (
+        <>
+          <rect x="4" y="7" width="3" height="1" fill="#3A2518" opacity="0.85" />
+          <rect x="9" y="7" width="3" height="1" fill="#3A2518" opacity="0.85" />
+          <rect x="7" y="7" width="2" height="1" fill="#3A2518" />
+        </>
+      )}
+
+      {/* Top Hair & Bangs */}
+      <rect x="4" y="3" width="8" height="2" fill={hairColor} />
+      <rect x="3" y="4" width="1" height="3" fill={hairColor} />
+      <rect x="12" y="4" width="1" height="3" fill={hairColor} />
+      {avatar && avatar.hair % 2 === 0 ? (
+        <>
+          <rect x="4" y="5" width="3" height="1" fill={hairColor} />
+          <rect x="9" y="5" width="3" height="1" fill={hairColor} />
+        </>
+      ) : (
+        <>
+          <rect x="4" y="5" width="5" height="1" fill={hairColor} />
+          <rect x="10" y="5" width="2" height="1" fill={hairColor} />
+        </>
+      )}
+
+      {/* Optional Straw Hat / Farmer Cap */}
+      {hasHat && (
+        <>
+          <rect x="5" y="1" width="6" height="2" fill="#E8C266" />
+          <rect x="4" y="2" width="8" height="1" fill="#D94B43" />
+          <rect x="2" y="3" width="12" height="1" fill="#F2D27E" />
+          <rect x="3" y="4" width="10" height="1" fill="#C99D44" />
+        </>
+      )}
+    </svg>
+  );
 };

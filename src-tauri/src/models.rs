@@ -241,14 +241,32 @@ pub struct SaveModDependency {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct FarmerAvatar {
+    pub is_male: bool,
+    pub skin: u32,
+    pub hair: u32,
+    pub accessory: i32,
+    pub hair_color: String,
+    pub eye_color: String,
+    pub shirt_color: String,
+    pub has_hat: bool,
+    pub hat_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SaveFolderInfo {
     pub name: String,
     pub path: String,
     pub modified_at: String,
+    pub modified_timestamp: i64,
     pub size_bytes: u64,
     // Parsed Stardew save metadata
     pub farmer_name: Option<String>,
     pub farm_name: Option<String>,
+    pub farm_type_id: Option<String>,
+    pub farm_type_label: Option<String>,
+    pub farmer_avatar: Option<FarmerAvatar>,
     pub season: Option<String>,
     pub day: Option<u32>,
     pub year: Option<u32>,

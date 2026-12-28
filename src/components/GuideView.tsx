@@ -258,7 +258,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
               }}
             >
               <div className="flex items-center justify-between border-b pb-1.5" style={{ borderColor: "rgba(122,65,31,0.2)" }}>
-                <span className="font-extrabold">示例：Tractor Mod（拖拉机）</span>
+                <span className="font-extrabold">示例：NPC Map Locations（村民地图）</span>
                 <span className="rounded bg-[#E6A235] px-1.5 py-0.5 text-[10px] font-bold text-[#3d1f0a]">
                   Files 标签页
                 </span>
@@ -298,7 +298,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
                     border: "1.5px solid var(--wood-border)",
                   }}
                 >
-                  TractorMod.zip
+                  NPCMapLocations.zip
                 </span>
                 <ArrowRight size={16} style={{ color: "var(--honey-gold-dark)" }} />
                 <ShedIcon size={34} />

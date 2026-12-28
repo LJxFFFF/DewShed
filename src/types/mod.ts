@@ -140,13 +140,29 @@ export interface SaveModDependency {
   activeInCurrentProfile: boolean;
 }
 
+export interface FarmerAvatar {
+  isMale: boolean;
+  skin: number;
+  hair: number;
+  accessory: number;
+  hairColor: string;
+  eyeColor: string;
+  shirtColor: string;
+  hasHat: boolean;
+  hatName: string | null;
+}
+
 export interface SaveFolderInfo {
   name: string;
   path: string;
   modifiedAt: string;
+  modifiedTimestamp: number;
   sizeBytes: number;
   farmerName: string | null;
   farmName: string | null;
+  farmTypeId: string | null;
+  farmTypeLabel: string | null;
+  farmerAvatar: FarmerAvatar | null;
   season: string | null;
   day: number | null;
   year: number | null;

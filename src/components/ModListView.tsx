@@ -57,16 +57,22 @@ const STARTER_RECOMMENDED_MODS = [
     url: "https://www.nexusmods.com/stardewvalley/mods/5098",
   },
   {
+    name: "NPC Map Locations（地图显示村民位置）",
+    tag: "体验增强",
+    desc: "在大地图实时显示每个村民的头像位置，找人送礼和交任务超方便，完全保留原版乐趣。",
+    url: "https://www.nexusmods.com/stardewvalley/mods/239",
+  },
+  {
     name: "Lookup Anything（万物百科 F1 查攻略）",
-    tag: "通关爽玩",
-    desc: "鼠标指着 NPC、作物或鱼按 F1，立刻查看喜好礼物、生长周期与出没时间。",
+    tag: "体验增强",
+    desc: "鼠标指着 NPC、作物或鱼按 F1，立刻查看喜好礼物、生长周期与出没时间，免去反复切百科。",
     url: "https://www.nexusmods.com/stardewvalley/mods/541",
   },
   {
-    name: "Tractor Mod（农场拖拉机）",
-    tag: "通关爽玩",
-    desc: "二周目解放双手神器！开拖拉机一片片快速耕地、浇水、播种和收割。",
-    url: "https://www.nexusmods.com/stardewvalley/mods/1401",
+    name: "UI Info Suite 2（界面实用信息提示）",
+    tag: "体验增强",
+    desc: "在画面角落贴心提醒当日运势、村民生日、猪车到来以及洒水器/稻草人覆盖范围。",
+    url: "https://github.com/Annosz/UIInfoSuite2/releases",
   },
   {
     name: "DaisyNiko's Earthy Recolour（温柔大地色美化）",

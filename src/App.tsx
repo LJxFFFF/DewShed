@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, isTauriRuntime } from "./api/tauri";
 import type {
@@ -146,6 +146,29 @@ export const App: React.FC = () => {
     refreshCore();
     refreshLogs();
   }, [refreshCore, refreshLogs]);
+
+  // Real-time refresh when switching to Save Management or Logs tabs
+  const lastLiveRefreshRef = useRef<number>(0);
+  useEffect(() => {
+    if (activeTab === "backups") {
+      refreshBackups();
+    } else if (activeTab === "logs") {
+      refreshLogs();
+    }
+  }, [activeTab, refreshBackups, refreshLogs]);
+
+  // Real-time refresh when window regains focus (e.g. right after exiting Stardew Valley)
+  useEffect(() => {
+    const handleFocus = () => {
+      const now = Date.now();
+      if (now - lastLiveRefreshRef.current < 2500) return;
+      lastLiveRefreshRef.current = now;
+      refreshBackups();
+      refreshLogs();
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [refreshBackups, refreshLogs]);
 
   const updateSettingsPatch = useCallback(
     async (patch: Partial<AppSettings>) => {

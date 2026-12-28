@@ -88,24 +88,24 @@ const DEMO_SCAN: ModScanResult = {
       issues: [],
     },
     {
-      uniqueId: "Pathoschild.TractorMod",
-      name: "Tractor Mod (拖拉机)",
-      author: "Pathoschild",
-      version: "4.19.0",
-      description: "在罗宾处建造拖拉机车库，一键高效耕地、播种、浇水与收获！",
+      uniqueId: "Bouhm.NPCMapLocations",
+      name: "NPC Map Locations (村民地图位置)",
+      author: "Bouhm",
+      version: "3.2.0",
+      description: "在大地图上实时显示所有村民头像位置，找人送礼和交任务更省心，完全不破坏原版平衡。",
       minimumApiVersion: "4.0.0",
-      entryDll: "TractorMod.dll",
+      entryDll: "NPCMapLocations.dll",
       contentPackFor: null,
       dependencies: [
         { uniqueId: "spacechase0.GenericModConfigMenu", minimumVersion: null, isRequired: false },
       ],
-      updateKeys: ["Nexus:1401"],
-      folderPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\TractorMod",
-      relativePath: "TractorMod",
+      updateKeys: ["Nexus:239"],
+      folderPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\NPCMapLocations",
+      relativePath: "NPCMapLocations",
       groupName: null,
       enabled: true,
       hasConfig: true,
-      configPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\TractorMod\\config.json",
+      configPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\NPCMapLocations\\config.json",
       modType: "csharp",
       issues: [],
     },
@@ -206,7 +206,7 @@ export const api = {
 
   async readModConfig(configPath: string): Promise<Record<string, unknown>> {
     if (!isTauriRuntime()) {
-      return { TractorSpeed: 2, InvincibleOnTractor: true, HighlightRadius: false, SummonKey: "Back" };
+      return { ShowMinimap: true, ShowVillagerNames: true, ShowQuests: true, MapScale: 1 };
     }
     return invoke<Record<string, unknown>>("read_mod_config", { configPath });
   },
@@ -220,11 +220,11 @@ export const api = {
     if (!isTauriRuntime()) {
       return [
         {
-          uniqueId: "Pathoschild.TractorMod",
-          installedVersion: "4.19.0",
-          latestVersion: "4.20.2",
+          uniqueId: "Bouhm.NPCMapLocations",
+          installedVersion: "3.2.0",
+          latestVersion: "3.3.1",
           hasUpdate: true,
-          updateUrl: "https://www.nexusmods.com/stardewvalley/mods/1401",
+          updateUrl: "https://www.nexusmods.com/stardewvalley/mods/239",
           status: "update_available",
           message: null,
         },
@@ -365,9 +365,23 @@ export const api = {
           name: "StarlightFarm_382910412",
           path: "C:\\Users\\Farmer\\AppData\\Roaming\\StardewValley\\Saves\\StarlightFarm_382910412",
           modifiedAt: "2026-12-27 18:20",
+          modifiedTimestamp: 1798366800,
           sizeBytes: 3_420_192,
           farmerName: "阿星",
           farmName: "星光",
+          farmTypeId: "MeadowlandsFarm",
+          farmTypeLabel: "草原农场",
+          farmerAvatar: {
+            isMale: false,
+            skin: 1,
+            hair: 18,
+            accessory: -1,
+            hairColor: "#B85C38",
+            eyeColor: "#3D7A5A",
+            shirtColor: "#5A86C8",
+            hasHat: true,
+            hatName: "Straw Hat",
+          },
           season: "秋季",
           day: 14,
           year: 3,

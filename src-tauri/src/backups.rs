@@ -4,12 +4,13 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Local};
+use std::time::UNIX_EPOCH;
 use walkdir::WalkDir;
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
 use crate::discovery::default_saves_dir;
-use crate::models::{BackupFileInfo, ModInfo, SaveFolderInfo, SaveModDependency};
+use crate::models::{BackupFileInfo, FarmerAvatar, ModInfo, SaveFolderInfo, SaveModDependency};
 
 pub fn default_backup_dir() -> PathBuf {
     dirs::data_local_dir()
@@ -55,21 +56,14 @@ pub fn list_saves_in_dir(saves_root: &Path, active_mods: &[ModInfo]) -> Vec<Save
                 continue;
             }
 
-            let modified_at = entry
-                .metadata()
-                .ok()
-                .and_then(|m| m.modified().ok())
-                .map(|t| {
-                    let dt: DateTime<Local> = t.into();
-                    dt.format("%Y-%m-%d %H:%M").to_string()
-                })
-                .unwrap_or_else(|| "未知时间".to_string());
+            let (modified_at, modified_timestamp) = latest_save_modified_time(&path, &name);
 
             let size_bytes = dir_size(&path);
             let info = inspect_save_folder(
                 &path,
                 &name,
                 modified_at,
+                modified_timestamp,
                 size_bytes,
                 &enabled_ids,
                 &enabled_names,
@@ -78,19 +72,54 @@ pub fn list_saves_in_dir(saves_root: &Path, active_mods: &[ModInfo]) -> Vec<Save
         }
     }
 
-    result.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
+    // Strictly newest-played save first (descending by latest save file timestamp)
+    result.sort_by(|a, b| {
+        b.modified_timestamp
+            .cmp(&a.modified_timestamp)
+            .then_with(|| a.name.cmp(&b.name))
+    });
     result
+}
+
+/// Computes the newest modification time across the main save file, `SaveGameInfo`,
+/// and the save directory itself so sorting always reflects the most recently played save
+/// (Windows NTFS often does not update folder mtime when overwriting existing files).
+fn latest_save_modified_time(save_dir: &Path, folder_name: &str) -> (String, i64) {
+    let candidates = [
+        save_dir.join(folder_name),
+        save_dir.join("SaveGameInfo"),
+        save_dir.to_path_buf(),
+    ];
+
+    let newest = candidates
+        .iter()
+        .filter_map(|p| fs::metadata(p).ok())
+        .filter_map(|m| m.modified().ok())
+        .max();
+
+    match newest {
+        Some(sys_time) => {
+            let ts = sys_time
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            let dt: DateTime<Local> = sys_time.into();
+            (dt.format("%Y-%m-%d %H:%M").to_string(), ts)
+        }
+        None => ("未知时间".to_string(), 0),
+    }
 }
 
 /// Deeply inspects a Stardew Valley save folder:
 /// - verifies file integrity (main save, `SaveGameInfo`, `_old` backup, XML closing tags)
-/// - extracts farmer name, farm name, date, money, playtime, game version
+/// - extracts farmer name, farm name, farm type, farmer avatar appearance, date, money, playtime, game version
 /// - detects hard/medium Mod dependencies (custom locations, custom farm types, SMAPI `modData`, SpaceCore)
 ///   and cross-checks them against currently enabled mods in the active profile!
 pub fn inspect_save_folder(
     save_dir: &Path,
     folder_name: &str,
     modified_at: String,
+    modified_timestamp: i64,
     size_bytes: u64,
     enabled_ids: &HashSet<String>,
     enabled_names: &[String],
@@ -135,10 +164,11 @@ pub fn inspect_save_folder(
         integrity_issues.push("无法读取主存档文件".to_string());
     }
 
-    // Parse farmer metadata from SaveGameInfo first (small & exact), fallback to main XML
+    // Parse farmer metadata & avatar from SaveGameInfo first (small & exact), fallback to main XML
     let meta_src = info_xml.as_deref().or(main_xml.as_deref()).unwrap_or("");
     let farmer_name = extract_tag_text(meta_src, "name");
     let farm_name = extract_tag_text(meta_src, "farmName");
+    let farmer_avatar = parse_farmer_avatar(meta_src);
     let money = extract_tag_text(meta_src, "money").and_then(|s| s.parse::<u64>().ok());
     let play_time_minutes = extract_tag_text(meta_src, "millisecondsPlayed")
         .and_then(|s| s.parse::<u64>().ok())
@@ -146,11 +176,16 @@ pub fn inspect_save_folder(
     let game_version = extract_tag_text(meta_src, "gameVersion")
         .or_else(|| main_xml.as_deref().and_then(|m| extract_tag_text(m, "gameVersion")));
 
-    // Date fields live in main XML (or sometimes SaveGameInfo)
+    // Date & farm type fields live in main XML (or sometimes SaveGameInfo)
     let date_src = main_xml.as_deref().unwrap_or(meta_src);
     let season = extract_tag_text(date_src, "currentSeason").map(|s| translate_season(&s));
     let day = extract_tag_text(date_src, "dayOfMonth").and_then(|s| s.parse::<u32>().ok());
     let year = extract_tag_text(date_src, "year").and_then(|s| s.parse::<u32>().ok());
+    let farm_type_id = main_xml
+        .as_deref()
+        .and_then(|m| extract_tag_text(m, "whichFarm"))
+        .or_else(|| extract_tag_text(meta_src, "whichFarm"));
+    let farm_type_label = farm_type_id.as_deref().map(translate_farm_type);
 
     // Analyze Mod dependencies inside main save XML
     let mut custom_locations: Vec<String> = Vec::new();
@@ -364,9 +399,13 @@ pub fn inspect_save_folder(
         name: folder_name.to_string(),
         path: save_dir.to_string_lossy().to_string(),
         modified_at,
+        modified_timestamp,
         size_bytes,
         farmer_name,
         farm_name,
+        farm_type_id,
+        farm_type_label,
+        farmer_avatar,
         season,
         day,
         year,
@@ -495,6 +534,112 @@ fn translate_season(raw: &str) -> String {
         "winter" => "冬季".to_string(),
         other => other.to_string(),
     }
+}
+
+fn translate_farm_type(raw: &str) -> String {
+    match raw.trim() {
+        "0" => "标准农场".to_string(),
+        "1" => "河边农场".to_string(),
+        "2" => "森林农场".to_string(),
+        "3" => "山顶农场".to_string(),
+        "4" => "荒野农场".to_string(),
+        "5" => "四角农场".to_string(),
+        "6" => "海滩农场".to_string(),
+        "MeadowlandsFarm" => "草原农场".to_string(),
+        custom => {
+            let short = custom
+                .rsplit(['.', '_', '/'])
+                .next()
+                .filter(|s| !s.is_empty())
+                .unwrap_or(custom);
+            format!("自定义农场 ({})", short)
+        }
+    }
+}
+
+fn parse_farmer_avatar(xml: &str) -> Option<FarmerAvatar> {
+    if xml.trim().is_empty() {
+        return None;
+    }
+    // Check if there is at least some farmer appearance or name tag present
+    let has_any = xml.contains("<hair>")
+        || xml.contains("<skin>")
+        || xml.contains("<hairstyleColor>")
+        || xml.contains("<name>");
+    if !has_any {
+        return None;
+    }
+
+    let is_male = match extract_tag_text(xml, "gender") {
+        Some(g) => !g.eq_ignore_ascii_case("female"),
+        None => extract_tag_text(xml, "isMale")
+            .map(|v| !v.eq_ignore_ascii_case("false"))
+            .unwrap_or(true),
+    };
+
+    let skin = extract_tag_text(xml, "skin")
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(0);
+    let hair = extract_tag_text(xml, "hair")
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(0);
+    let accessory = extract_tag_text(xml, "accessory")
+        .and_then(|s| s.parse::<i32>().ok())
+        .unwrap_or(-1);
+
+    let hair_color =
+        extract_rgb_hex(xml, "hairstyleColor").unwrap_or_else(|| "#8C4A27".to_string());
+    let eye_color =
+        extract_rgb_hex(xml, "newEyeColor").unwrap_or_else(|| "#3B2414".to_string());
+    let shirt_color = extract_rgb_hex(xml, "clothesColor")
+        .or_else(|| extract_rgb_hex(xml, "pantsColor"))
+        .unwrap_or_else(|| "#4B78B8".to_string());
+
+    let (has_hat, hat_name) = extract_hat_info(xml);
+
+    Some(FarmerAvatar {
+        is_male,
+        skin,
+        hair,
+        accessory,
+        hair_color,
+        eye_color,
+        shirt_color,
+        has_hat,
+        hat_name,
+    })
+}
+
+fn extract_rgb_hex(xml: &str, block_tag: &str) -> Option<String> {
+    let open = format!("<{}>", block_tag);
+    let close = format!("</{}>", block_tag);
+    let start = xml.find(&open)? + open.len();
+    let rest = &xml[start..];
+    let end = rest.find(&close)?;
+    let block = &rest[..end];
+
+    let r = extract_tag_text(block, "R")?.parse::<u8>().ok()?;
+    let g = extract_tag_text(block, "G")?.parse::<u8>().ok()?;
+    let b = extract_tag_text(block, "B")?.parse::<u8>().ok()?;
+    Some(format!("#{:02X}{:02X}{:02X}", r, g, b))
+}
+
+fn extract_hat_info(xml: &str) -> (bool, Option<String>) {
+    let Some(start) = xml.find("<hat>") else {
+        return (false, None);
+    };
+    let rest = &xml[start + "<hat>".len()..];
+    let Some(end) = rest.find("</hat>") else {
+        return (false, None);
+    };
+    let block = &rest[..end];
+    if block.trim().is_empty() {
+        return (false, None);
+    }
+    let name = extract_tag_text(block, "name")
+        .or_else(|| extract_tag_text(block, "Name"))
+        .or_else(|| extract_tag_text(block, "displayName"));
+    (true, name)
 }
 
 pub fn list_backups(backup_dir: &Path) -> Vec<BackupFileInfo> {
@@ -693,13 +838,13 @@ mod tests {
 
         fs::write(
             farm_dir.join("SaveGameInfo"),
-            "<Farmer><name>小明</name><farmName>星露</farmName><money>125000</money><millisecondsPlayed>7200000</millisecondsPlayed><gameVersion>1.6.15</gameVersion></Farmer>",
+            "<Farmer><name>小明</name><farmName>星露</farmName><gender>Female</gender><skin>1</skin><hair>18</hair><hairstyleColor><R>220</R><G>110</G><B>130</B><A>255</A></hairstyleColor><newEyeColor><R>70</R><G>140</G><B>200</B><A>255</A></newEyeColor><hat><name>Straw Hat</name></hat><money>125000</money><millisecondsPlayed>7200000</millisecondsPlayed><gameVersion>1.6.15</gameVersion></Farmer>",
         )
         .unwrap();
 
         fs::write(
             farm_dir.join("Starlight_987654"),
-            "<SaveGame><currentSeason>fall</currentSeason><dayOfMonth>14</dayOfMonth><year>3</year><whichFarm>0</whichFarm><locations><GameLocation><name>Custom_BlueMoonVineyard</name></GameLocation></locations><modData><item><key><string>FlashShifter.StardewValleyExpandedCP/MetSophia</string></key><value><string>true</string></value></item></modData></SaveGame>",
+            "<SaveGame><currentSeason>fall</currentSeason><dayOfMonth>14</dayOfMonth><year>3</year><whichFarm>MeadowlandsFarm</whichFarm><locations><GameLocation><name>Custom_BlueMoonVineyard</name></GameLocation></locations><modData><item><key><string>FlashShifter.StardewValleyExpandedCP/MetSophia</string></key><value><string>true</string></value></item></modData></SaveGame>",
         )
         .unwrap();
 
@@ -709,11 +854,19 @@ mod tests {
         let s = &saves_no_mods[0];
         assert_eq!(s.farmer_name.as_deref(), Some("小明"));
         assert_eq!(s.farm_name.as_deref(), Some("星露"));
+        assert_eq!(s.farm_type_label.as_deref(), Some("草原农场"));
+        let avatar = s.farmer_avatar.as_ref().expect("should parse farmer avatar");
+        assert!(!avatar.is_male);
+        assert_eq!(avatar.hair_color, "#DC6E82");
+        assert_eq!(avatar.eye_color, "#468CC8");
+        assert!(avatar.has_hat);
+        assert_eq!(avatar.hat_name.as_deref(), Some("Straw Hat"));
         assert_eq!(s.season.as_deref(), Some("秋季"));
         assert_eq!(s.year, Some(3));
         assert_eq!(s.day, Some(14));
         assert_eq!(s.play_time_minutes, Some(120));
         assert!(s.xml_valid);
+        assert!(s.modified_timestamp > 0);
         assert_eq!(s.mod_risk_level, "danger");
         assert!(s.detected_mods.iter().any(|d| d.unique_id_hint == "FlashShifter.StardewValleyExpandedCP" && !d.active_in_current_profile));
 
