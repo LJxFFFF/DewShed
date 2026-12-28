@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use chrono::Local;
 
+use crate::discovery::normalize_display_path;
 use crate::models::{
     AppSettings, ModInfo, ModProfile, ModUserMeta, ProfileShareList, ShareImportItemAnalysis,
     ShareListApplyResult, ShareListImportPreview, ShareModEntry,
@@ -294,9 +295,10 @@ pub fn apply_share_list_import(
             .collect();
 
         // Build lookup from other profiles
+        let target_canon = normalize_display_path(target_mods_root);
         let mut other_sources: HashMap<String, ModInfo> = HashMap::new();
         for (_prof_name, root) in other_profile_roots {
-            if root == target_mods_root || !root.exists() {
+            if !root.exists() || normalize_display_path(root) == target_canon {
                 continue;
             }
             let scanned = scan_mods(root, None);

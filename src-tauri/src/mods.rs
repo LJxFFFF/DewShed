@@ -353,14 +353,14 @@ pub fn toggle_mod(folder_path: &Path, mods_root: &Path, enable: bool) -> Result<
         return Err(format!("找不到 Mod 目录: {}", folder_path.display()));
     }
 
-    ensure_inside_root(folder_path, mods_root)?;
+    let (canon_target, canon_root) = ensure_inside_root(folder_path, mods_root)?;
 
     if enable {
-        // Walk from mods_root down to folder_path; strip leading '.' from any dotted segment along the path
-        let rel = folder_path
-            .strip_prefix(mods_root)
+        // Walk from canon_root down to canon_target; strip leading '.' from any dotted segment along the path
+        let rel = canon_target
+            .strip_prefix(&canon_root)
             .map_err(|_| "无法解析相对路径".to_string())?;
-        let mut current = mods_root.to_path_buf();
+        let mut current = canon_root;
         for comp in rel.components() {
             if let Component::Normal(os) = comp {
                 let seg = os.to_string_lossy().to_string();
@@ -385,25 +385,25 @@ pub fn toggle_mod(folder_path: &Path, mods_root: &Path, enable: bool) -> Result<
                 }
             }
         }
-        Ok(current.to_string_lossy().to_string())
+        Ok(normalize_display_path(&current).to_string_lossy().to_string())
     } else {
-        let parent = folder_path
+        let parent = canon_target
             .parent()
             .ok_or_else(|| "无法获取上级目录".to_string())?;
-        let name = folder_path
+        let name = canon_target
             .file_name()
             .ok_or_else(|| "无法获取目录名".to_string())?
             .to_string_lossy()
             .to_string();
         if name.starts_with('.') {
-            return Ok(folder_path.to_string_lossy().to_string());
+            return Ok(normalize_display_path(&canon_target).to_string_lossy().to_string());
         }
         let target = parent.join(format!(".{}", name));
         if target.exists() {
             return Err(format!("禁用失败，目录已存在: {}", target.display()));
         }
-        fs::rename(folder_path, &target).map_err(|e| format!("禁用 Mod 失败: {}", e))?;
-        Ok(target.to_string_lossy().to_string())
+        fs::rename(&canon_target, &target).map_err(|e| format!("禁用 Mod 失败: {}", e))?;
+        Ok(normalize_display_path(&target).to_string_lossy().to_string())
     }
 }
 
@@ -491,14 +491,14 @@ pub fn delete_mod(folder_path: &Path, mods_root: &Path) -> Result<(), String> {
     if !folder_path.exists() {
         return Err(format!("找不到 Mod 目录: {}", folder_path.display()));
     }
-    ensure_inside_root(folder_path, mods_root)?;
+    let (canon_target, canon_root) = ensure_inside_root(folder_path, mods_root)?;
 
-    let parent = folder_path.parent().map(|p| p.to_path_buf());
-    fs::remove_dir_all(folder_path).map_err(|e| format!("删除 Mod 失败: {}", e))?;
+    let parent = canon_target.parent().map(|p| p.to_path_buf());
+    fs::remove_dir_all(&canon_target).map_err(|e| format!("删除 Mod 失败: {}", e))?;
 
     // Clean up now-empty group container folder if strictly inside mods_root
     if let Some(p) = parent {
-        if p != mods_root && p.starts_with(mods_root) {
+        if p != canon_root && p.starts_with(&canon_root) {
             if let Ok(mut rd) = fs::read_dir(&p) {
                 if rd.next().is_none() {
                     let _ = fs::remove_dir(&p);
@@ -524,7 +524,7 @@ pub fn write_mod_config(config_path: &Path, value: Value) -> Result<(), String> 
     fs::write(config_path, pretty).map_err(|e| format!("保存 config.json 失败: {}", e))
 }
 
-fn ensure_inside_root(target: &Path, root: &Path) -> Result<(), String> {
+fn ensure_inside_root(target: &Path, root: &Path) -> Result<(PathBuf, PathBuf), String> {
     let canon_root = root
         .canonicalize()
         .map_err(|e| format!("无法定位 Mods 根目录: {}", e))?;
@@ -534,7 +534,7 @@ fn ensure_inside_root(target: &Path, root: &Path) -> Result<(), String> {
     if canon_target == canon_root || !canon_target.starts_with(&canon_root) {
         return Err("安全拦截：目标路径不在当前 Mods 目录内".to_string());
     }
-    Ok(())
+    Ok((canon_target, canon_root))
 }
 
 #[cfg(test)]
