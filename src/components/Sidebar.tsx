@@ -10,7 +10,7 @@ import {
   Sun,
 } from "lucide-react";
 import type { NavTab } from "../types/mod";
-import { JunimoIcon, ShedIcon } from "./PixelIcons";
+import { AppLogo, JunimoIcon } from "./PixelIcons";
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -67,16 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             borderBottom: "3px solid var(--wood-border-dark)",
           }}
         >
-          <div
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md"
-            style={{
-              backgroundColor: "#34568A",
-              border: "3px solid var(--wood-highlight)",
-              boxShadow: "0 3px 0 #2b1307",
-            }}
-          >
-            <ShedIcon size={36} />
-          </div>
+          <AppLogo size={52} className="shrink-0" />
           <div className="min-w-0">
             <h1 className="truncate text-lg font-extrabold tracking-wide text-[#FFF4DC]">
               DewShed

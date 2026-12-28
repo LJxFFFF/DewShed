@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero-banner.svg" alt="DewShed 星露木屋 Banner" width="100%" />
+  <img src="docs/hero-banner.png" alt="DewShed 星露木屋 Banner" width="100%" />
 </p>
 
 <p align="center">
@@ -105,7 +105,7 @@ npm install
 # 2. 启动桌面端开发模式（热重载）
 npm run tauri dev
 
-# 3. 运行 Rust 后端单元测试（14 项核心覆盖）
+# 3. 运行 Rust 后端单元测试（16 项核心覆盖）
 cargo test --manifest-path src-tauri/Cargo.toml
 
 # 4. 打包当前平台正式安装包

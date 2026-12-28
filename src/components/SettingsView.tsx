@@ -9,7 +9,7 @@ import {
   Sun,
 } from "lucide-react";
 import type { AppSettings, GameEnvironment, ModScanResult } from "../types/mod";
-import { ShedIcon, StardropIcon } from "./PixelIcons";
+import { AppLogo, ShedIcon, StardropIcon } from "./PixelIcons";
 
 interface SettingsViewProps {
   env: GameEnvironment | null;
@@ -251,15 +251,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* About DewShed & Privacy-Safe Diagnostics */}
       <div className="wood-panel flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
-          <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md"
-            style={{
-              backgroundColor: "#34568A",
-              border: "2.5px solid var(--wood-highlight)",
-            }}
-          >
-            <ShedIcon size={30} />
-          </div>
+          <AppLogo size={48} className="shrink-0" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-extrabold">关于 DewShed · 星露木屋</h3>

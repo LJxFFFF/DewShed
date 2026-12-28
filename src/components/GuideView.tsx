@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { NavTab } from "../types/mod";
 import {
+  AppLogo,
   ChickenIcon,
   JunimoIcon,
   ParsnipIcon,
@@ -74,16 +75,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
       <div className="wood-panel space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md"
-              style={{
-                backgroundColor: "#34568A",
-                border: "3px solid var(--wood-highlight)",
-                boxShadow: "0 3px 0 var(--wood-border-dark)",
-              }}
-            >
-              <ShedIcon size={42} />
-            </div>
+            <AppLogo size={60} className="shrink-0" />
             <div>
               <div className="flex items-center gap-2">
                 <BookOpen size={18} style={{ color: "var(--wood-highlight)" }} />
@@ -301,7 +293,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
                   NPCMapLocations.zip
                 </span>
                 <ArrowRight size={16} style={{ color: "var(--honey-gold-dark)" }} />
-                <ShedIcon size={34} />
+                <AppLogo size={44} />
               </div>
               <div className="text-xs font-extrabold">松手自动解包进 &lt;游戏目录&gt;/Mods</div>
               <div className="flex flex-wrap justify-center gap-1.5 text-[10px] font-bold">
