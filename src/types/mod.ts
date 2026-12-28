@@ -193,6 +193,66 @@ export interface BackupFileInfo {
   sizeBytes: number;
 }
 
+export interface PerfectionCategory {
+  id: string;
+  title: string;
+  weightPercent: number;
+  earnedPercent: number;
+  current: number;
+  target: number;
+  completed: boolean;
+  detailText: string;
+}
+
+export interface NamedCheckItem {
+  id: string;
+  label: string;
+  hint: string;
+  completed: boolean;
+}
+
+export interface MonsterSlayerProgress {
+  id: string;
+  label: string;
+  killed: number;
+  target: number;
+  completed: boolean;
+}
+
+export interface VillagerFriendStatus {
+  id: string;
+  nameZh: string;
+  hearts: number;
+  targetHearts: number;
+  points: number;
+  maxed: boolean;
+}
+
+export interface SkillLevelInfo {
+  id: string;
+  label: string;
+  level: number;
+  mastered: boolean;
+}
+
+export interface SavePerfectionReport {
+  totalPercent: number;
+  rawPercent: number;
+  farmPerfect: boolean;
+  perfectionWaivers: number;
+  totalMoneyEarned: number;
+  daysPlayed: number;
+  categories: PerfectionCategory[];
+  obelisks: NamedCheckItem[];
+  stardrops: NamedCheckItem[];
+  monsterGoals: MonsterSlayerProgress[];
+  skills: SkillLevelInfo[];
+  masteryCount: number;
+  unmaxedFriends: VillagerFriendStatus[];
+  maxedFriendsCount: number;
+  totalFriendsCount: number;
+}
+
 export type NavTab = "mods" | "profiles" | "logs" | "backups" | "settings" | "guide";
 
 export interface ToastItem {

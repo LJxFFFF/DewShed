@@ -300,3 +300,75 @@ pub struct BackupFileInfo {
     pub created_at: String,
     pub size_bytes: u64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PerfectionCategory {
+    pub id: String,
+    pub title: String,
+    pub weight_percent: f64,
+    pub earned_percent: f64,
+    pub current: u32,
+    pub target: u32,
+    pub completed: bool,
+    pub detail_text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NamedCheckItem {
+    pub id: String,
+    pub label: String,
+    pub hint: String,
+    pub completed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonsterSlayerProgress {
+    pub id: String,
+    pub label: String,
+    pub killed: u32,
+    pub target: u32,
+    pub completed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VillagerFriendStatus {
+    pub id: String,
+    pub name_zh: String,
+    pub hearts: u32,
+    pub target_hearts: u32,
+    pub points: u32,
+    pub maxed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillLevelInfo {
+    pub id: String,
+    pub label: String,
+    pub level: u32,
+    pub mastered: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavePerfectionReport {
+    pub total_percent: f64,
+    pub raw_percent: f64,
+    pub farm_perfect: bool,
+    pub perfection_waivers: u32,
+    pub total_money_earned: u64,
+    pub days_played: u32,
+    pub categories: Vec<PerfectionCategory>,
+    pub obelisks: Vec<NamedCheckItem>,
+    pub stardrops: Vec<NamedCheckItem>,
+    pub monster_goals: Vec<MonsterSlayerProgress>,
+    pub skills: Vec<SkillLevelInfo>,
+    pub mastery_count: u32,
+    pub unmaxed_friends: Vec<VillagerFriendStatus>,
+    pub maxed_friends_count: u32,
+    pub total_friends_count: u32,
+}

@@ -12,6 +12,7 @@ import type {
   ModScanResult,
   ModUpdateInfo,
   SaveFolderInfo,
+  SavePerfectionReport,
 } from "../types/mod";
 
 export function isTauriRuntime(): boolean {
@@ -414,6 +415,79 @@ export const api = {
       ];
     }
     return invoke<SaveFolderInfo[]>("list_save_folders");
+  },
+
+  async getSavePerfection(savePath: string): Promise<SavePerfectionReport> {
+    if (!isTauriRuntime()) {
+      return {
+        totalPercent: 86.4,
+        rawPercent: 86.4,
+        farmPerfect: false,
+        perfectionWaivers: 0,
+        totalMoneyEarned: 12_540_000,
+        daysPlayed: 320,
+        categories: [
+          {
+            id: "shipped",
+            title: "售出农作物与采集物",
+            weightPercent: 15,
+            earnedPercent: 14.2,
+            current: 146,
+            target: 154,
+            completed: false,
+            detailText: "146 / 154 种（1.6 原版出货图鉴）",
+          },
+          {
+            id: "obelisks",
+            title: "农场方尖碑",
+            weightPercent: 4,
+            earnedPercent: 4,
+            current: 4,
+            target: 4,
+            completed: true,
+            detailText: "4 / 4 座（每座占 1%）",
+          },
+          {
+            id: "gold_clock",
+            title: "黄金时钟",
+            weightPercent: 10,
+            earnedPercent: 10,
+            current: 1,
+            target: 1,
+            completed: true,
+            detailText: "已建造（价值 10,000,000g）",
+          },
+        ],
+        obelisks: [
+          { id: "Earth Obelisk", label: "土之方尖碑", hint: "传送至深山", completed: true },
+          { id: "Water Obelisk", label: "水之方尖碑", hint: "传送至沙滩", completed: true },
+          { id: "Desert Obelisk", label: "沙漠方尖碑", hint: "传送至卡利科沙漠", completed: true },
+          { id: "Island Obelisk", label: "姜岛方尖碑", hint: "传送至姜岛", completed: true },
+        ],
+        stardrops: [
+          { id: "CF_Fair", label: "星露谷展览会", hint: "秋季 16 日用 2,000 星币兑换", completed: true },
+          { id: "CF_Mines", label: "矿井 100 层", hint: "普通矿井第 100 层宝箱获得", completed: true },
+        ],
+        monsterGoals: [
+          { id: "slimes", label: "史莱姆", killed: 1000, target: 1000, completed: true },
+          { id: "pepper_rex", label: "霸王喷火龙", killed: 32, target: 50, completed: false },
+        ],
+        skills: [
+          { id: "farming", label: "耕种", level: 10, mastered: true },
+          { id: "fishing", label: "钓鱼", level: 10, mastered: true },
+          { id: "foraging", label: "采集", level: 10, mastered: true },
+          { id: "mining", label: "采矿", level: 10, mastered: false },
+          { id: "combat", label: "战斗", level: 10, mastered: false },
+        ],
+        masteryCount: 3,
+        unmaxedFriends: [
+          { id: "Kent", nameZh: "肯特", hearts: 7, targetHearts: 10, points: 1850, maxed: false },
+        ],
+        maxedFriendsCount: 33,
+        totalFriendsCount: 34,
+      };
+    }
+    return invoke<SavePerfectionReport>("get_save_perfection", { savePath });
   },
 
   async listSaveBackups(): Promise<BackupFileInfo[]> {

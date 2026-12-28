@@ -13,9 +13,11 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Trophy,
 } from "lucide-react";
 import type { BackupFileInfo, SaveFolderInfo } from "../types/mod";
 import { ChickenIcon, FarmerAvatarSprite, WoodenChestIcon } from "./PixelIcons";
+import { SaveDetailModal } from "./SaveDetailModal";
 
 interface BackupsViewProps {
   saves: SaveFolderInfo[];
@@ -90,6 +92,7 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupFileInfo | null>(null);
   const [expandedSave, setExpandedSave] = useState<Record<string, boolean>>({});
+  const [detailModalSave, setDetailModalSave] = useState<SaveFolderInfo | null>(null);
   const [showModRelationTip, setShowModRelationTip] = useState(true);
   const [showHiddenDrawer, setShowHiddenDrawer] = useState(false);
 
@@ -395,6 +398,16 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
 
                     {/* Action Buttons */}
                     <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDetailModalSave(save)}
+                        className="pixel-btn pixel-btn-gold px-2.5 py-1.5 text-xs"
+                        title="查看齐先生核桃房 11 项完美度追踪器与详细收集进度"
+                      >
+                        <Trophy size={13} />
+                        <span>完美度详情</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => toggleExpand(save.path)}
@@ -729,6 +742,14 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Mr. Qi Perfection Detail Modal */}
+      {detailModalSave && (
+        <SaveDetailModal
+          save={detailModalSave}
+          onClose={() => setDetailModalSave(null)}
+        />
       )}
     </div>
   );

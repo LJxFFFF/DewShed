@@ -5,6 +5,7 @@ mod logs;
 mod manifest;
 mod models;
 mod mods;
+mod perfection;
 mod profiles;
 mod semver;
 mod updates;
@@ -16,7 +17,7 @@ use serde_json::Value;
 
 use crate::models::{
     AppSettings, BackupFileInfo, GameEnvironment, InstallSummary, LogMaintenanceResult, LogReport,
-    ModProfile, ModScanResult, ModUpdateInfo, SaveFolderInfo,
+    ModProfile, ModScanResult, ModUpdateInfo, SaveFolderInfo, SavePerfectionReport,
 };
 
 #[tauri::command]
@@ -224,6 +225,11 @@ fn list_save_folders() -> Vec<SaveFolderInfo> {
 }
 
 #[tauri::command]
+fn get_save_perfection(save_path: String) -> Result<SavePerfectionReport, String> {
+    perfection::inspect_save_perfection(&PathBuf::from(save_path))
+}
+
+#[tauri::command]
 fn list_save_backups() -> Vec<BackupFileInfo> {
     let settings = profiles::load_settings();
     let dir = settings
@@ -284,6 +290,7 @@ pub fn run() {
             clear_smapi_log,
             cleanup_rotated_logs,
             list_save_folders,
+            get_save_perfection,
             list_save_backups,
             create_save_backup,
             restore_save_backup,
