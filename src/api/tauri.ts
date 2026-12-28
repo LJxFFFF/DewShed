@@ -1,0 +1,427 @@
+import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import type {
+  AppSettings,
+  BackupFileInfo,
+  GameEnvironment,
+  InstallSummary,
+  LogMaintenanceResult,
+  LogReport,
+  ModProfile,
+  ModScanResult,
+  ModUpdateInfo,
+  SaveFolderInfo,
+} from "../types/mod";
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+const DEMO_SETTINGS: AppSettings = {
+  gamePath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley",
+  activeProfileId: "default",
+  profiles: [
+    {
+      id: "default",
+      name: "默认农场 (Mods)",
+      folderName: "Mods",
+      icon: "shed",
+      description: "星露谷游戏默认的 Mods 目录，开箱即用",
+      isDefault: true,
+    },
+    {
+      id: "sve",
+      name: "SVE 大型扩展档",
+      folderName: "Mods-sve",
+      icon: "stardrop",
+      description: "星露谷物语扩展 + 东斯卡普独立配置，与原版互不冲突",
+      isDefault: false,
+    },
+  ],
+  theme: "day",
+  backupDir: null,
+  maxLogSizeMb: 5,
+  logRotationMode: "rotate",
+  maxRotatedLogs: 3,
+  autoManageLogs: true,
+  showBeginnerGuide: true,
+  hiddenSaves: [],
+};
+
+const DEMO_ENV: GameEnvironment = {
+  gamePath: DEMO_SETTINGS.gamePath,
+  platform: "windows",
+  smapiInstalled: true,
+  smapiVersion: "4.1.10",
+  smapiExecutable: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\StardewModdingAPI.exe",
+  modsPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods",
+  savesPath: "C:\\Users\\Farmer\\AppData\\Roaming\\StardewValley\\Saves",
+  logPath: "C:\\Users\\Farmer\\AppData\\Roaming\\StardewValley\\ErrorLogs\\SMAPI-latest.txt",
+  detectedCandidates: ["D:\\SteamLibrary\\steamapps\\common\\Stardew Valley"],
+};
+
+const DEMO_SCAN: ModScanResult = {
+  totalCount: 4,
+  enabledCount: 3,
+  issueCount: 1,
+  parseErrors: [],
+  mods: [
+    {
+      uniqueId: "Pathoschild.ContentPatcher",
+      name: "Content Patcher",
+      author: "Pathoschild",
+      version: "2.4.4",
+      description: "绝大多数美化包、剧情扩展和地图 Mod 必需的核心内容替换框架。",
+      minimumApiVersion: "4.0.0",
+      entryDll: "ContentPatcher.dll",
+      contentPackFor: null,
+      dependencies: [],
+      updateKeys: ["Nexus:1915"],
+      folderPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\ContentPatcher",
+      relativePath: "ContentPatcher",
+      groupName: null,
+      enabled: true,
+      hasConfig: true,
+      configPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\ContentPatcher\\config.json",
+      modType: "framework",
+      issues: [],
+    },
+    {
+      uniqueId: "Pathoschild.TractorMod",
+      name: "Tractor Mod (拖拉机)",
+      author: "Pathoschild",
+      version: "4.19.0",
+      description: "在罗宾处建造拖拉机车库，一键高效耕地、播种、浇水与收获！",
+      minimumApiVersion: "4.0.0",
+      entryDll: "TractorMod.dll",
+      contentPackFor: null,
+      dependencies: [
+        { uniqueId: "spacechase0.GenericModConfigMenu", minimumVersion: null, isRequired: false },
+      ],
+      updateKeys: ["Nexus:1401"],
+      folderPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\TractorMod",
+      relativePath: "TractorMod",
+      groupName: null,
+      enabled: true,
+      hasConfig: true,
+      configPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\TractorMod\\config.json",
+      modType: "csharp",
+      issues: [],
+    },
+    {
+      uniqueId: "spacechase0.GenericModConfigMenu",
+      name: "Generic Mod Config Menu",
+      author: "spacechase0",
+      version: "1.14.0",
+      description: "在星露谷游戏标题界面和设置菜单中直接可视化调节各个 Mod 的参数。",
+      minimumApiVersion: "4.0.0",
+      entryDll: "GenericModConfigMenu.dll",
+      contentPackFor: null,
+      dependencies: [],
+      updateKeys: ["Nexus:5098"],
+      folderPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\.GenericModConfigMenu",
+      relativePath: ".GenericModConfigMenu",
+      groupName: null,
+      enabled: false,
+      hasConfig: false,
+      configPath: null,
+      modType: "framework",
+      issues: [],
+    },
+    {
+      uniqueId: "Farmer.EarthyRecolour",
+      name: "DaisyNiko's Earthy Recolour",
+      author: "DaisyNiko",
+      version: "1.4.3",
+      description: "温柔护眼的柔和大地色调地图美化包，让鹈鹕镇像水彩绘本一样舒适。",
+      minimumApiVersion: "4.0.0",
+      entryDll: null,
+      contentPackFor: { uniqueId: "Pathoschild.ContentPatcher", minimumVersion: "2.0.0" },
+      dependencies: [
+        { uniqueId: "spacechase0.GenericModConfigMenu", minimumVersion: null, isRequired: true },
+      ],
+      updateKeys: ["Nexus:5255"],
+      folderPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\EarthyRecolour",
+      relativePath: "EarthyRecolour",
+      groupName: null,
+      enabled: true,
+      hasConfig: true,
+      configPath: "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\Mods\\EarthyRecolour\\config.json",
+      modType: "content_pack",
+      issues: [
+        {
+          severity: "error",
+          code: "disabled_dependency",
+          message: "所需前置 Mod「Generic Mod Config Menu」已安装但未启用",
+          relatedUniqueId: "spacechase0.GenericModConfigMenu",
+        },
+      ],
+    },
+  ],
+};
+
+export const api = {
+  async getSettings(): Promise<AppSettings> {
+    if (!isTauriRuntime()) return structuredClone(DEMO_SETTINGS);
+    return invoke<AppSettings>("get_settings");
+  },
+
+  async saveSettings(settings: AppSettings): Promise<AppSettings> {
+    if (!isTauriRuntime()) return settings;
+    return invoke<AppSettings>("save_app_settings", { settings });
+  },
+
+  async getEnvironment(): Promise<GameEnvironment> {
+    if (!isTauriRuntime()) return structuredClone(DEMO_ENV);
+    return invoke<GameEnvironment>("get_environment");
+  },
+
+  async setGamePath(path: string): Promise<GameEnvironment> {
+    if (!isTauriRuntime()) return { ...DEMO_ENV, gamePath: path };
+    return invoke<GameEnvironment>("set_game_path", { path });
+  },
+
+  async scanActiveMods(): Promise<ModScanResult> {
+    if (!isTauriRuntime()) return structuredClone(DEMO_SCAN);
+    return invoke<ModScanResult>("scan_active_mods");
+  },
+
+  async toggleModEnabled(folderPath: string, enable: boolean): Promise<string> {
+    if (!isTauriRuntime()) return folderPath;
+    return invoke<string>("toggle_mod_enabled", { folderPath, enable });
+  },
+
+  async deleteModFolder(folderPath: string): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke<void>("delete_mod_folder", { folderPath });
+  },
+
+  async installMods(paths: string[]): Promise<InstallSummary> {
+    if (!isTauriRuntime()) {
+      return { installed: [], warnings: ["当前为浏览器预览模式，请在桌面端使用安装功能"], errors: [] };
+    }
+    return invoke<InstallSummary>("install_mods", { paths });
+  },
+
+  async readModConfig(configPath: string): Promise<Record<string, unknown>> {
+    if (!isTauriRuntime()) {
+      return { TractorSpeed: 2, InvincibleOnTractor: true, HighlightRadius: false, SummonKey: "Back" };
+    }
+    return invoke<Record<string, unknown>>("read_mod_config", { configPath });
+  },
+
+  async writeModConfig(configPath: string, config: Record<string, unknown>): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke<void>("write_mod_config", { configPath, config });
+  },
+
+  async checkUpdates(): Promise<ModUpdateInfo[]> {
+    if (!isTauriRuntime()) {
+      return [
+        {
+          uniqueId: "Pathoschild.TractorMod",
+          installedVersion: "4.19.0",
+          latestVersion: "4.20.2",
+          hasUpdate: true,
+          updateUrl: "https://www.nexusmods.com/stardewvalley/mods/1401",
+          status: "update_available",
+          message: null,
+        },
+      ];
+    }
+    return invoke<ModUpdateInfo[]>("check_updates");
+  },
+
+  async switchProfile(profileId: string): Promise<AppSettings> {
+    if (!isTauriRuntime()) return { ...DEMO_SETTINGS, activeProfileId: profileId };
+    return invoke<AppSettings>("switch_profile", { profileId });
+  },
+
+  async createProfile(name: string, description: string, icon: string): Promise<ModProfile> {
+    if (!isTauriRuntime()) {
+      return {
+        id: name.toLowerCase(),
+        name,
+        folderName: `Mods-${name}`,
+        icon,
+        description,
+        isDefault: false,
+      };
+    }
+    return invoke<ModProfile>("create_new_profile", { name, description, icon });
+  },
+
+  async removeProfile(profileId: string, deleteFiles: boolean): Promise<AppSettings> {
+    if (!isTauriRuntime()) return DEMO_SETTINGS;
+    return invoke<AppSettings>("remove_profile", { profileId, deleteFiles });
+  },
+
+  async launchGame(): Promise<string> {
+    if (!isTauriRuntime()) return "预览模式：将通过 SMAPI 启动星露谷物语";
+    return invoke<string>("launch_game");
+  },
+
+  async openFolder(path: string): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke<void>("open_folder", { path });
+  },
+
+  async openExternalUrl(url: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      window.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    await openUrl(url);
+  },
+
+  async pickDirectory(title: string): Promise<string | null> {
+    if (!isTauriRuntime()) return null;
+    const selected = await open({ directory: true, multiple: false, title });
+    return typeof selected === "string" ? selected : null;
+  },
+
+  async pickModArchives(): Promise<string[]> {
+    if (!isTauriRuntime()) return [];
+    const selected = await open({
+      multiple: true,
+      title: "选择要安装的 Mod 压缩包 (.zip / .7z / .rar)",
+      filters: [{ name: "Mod 压缩包", extensions: ["zip", "7z", "rar"] }],
+    });
+    if (!selected) return [];
+    return Array.isArray(selected) ? selected : [selected];
+  },
+
+  async pickModFolder(): Promise<string[]> {
+    if (!isTauriRuntime()) return [];
+    const selected = await open({
+      directory: true,
+      multiple: true,
+      title: "选择已解压的 Mod 文件夹",
+    });
+    if (!selected) return [];
+    return Array.isArray(selected) ? selected : [selected];
+  },
+
+  async getSmapiLog(): Promise<LogReport> {
+    if (!isTauriRuntime()) {
+      return {
+        logPath: DEMO_ENV.logPath,
+        exists: true,
+        fileSizeBytes: 145_200,
+        maxSizeBytes: 5 * 1024 * 1024,
+        rotatedCount: 1,
+        rotatedTotalBytes: 2_310_000,
+        autoActionNote: null,
+        errorCount: 1,
+        warnCount: 1,
+        totalLines: 3,
+        entries: [
+          {
+            lineNumber: 1,
+            timestamp: "19:45:01",
+            level: "INFO",
+            source: "SMAPI",
+            message: "SMAPI 4.1.10 with Stardew Valley 1.6.15 on Microsoft Windows 11",
+          },
+          {
+            lineNumber: 2,
+            timestamp: "19:45:03",
+            level: "WARN",
+            source: "Content Patcher",
+            message: "Some mod uses an older format version.",
+          },
+          {
+            lineNumber: 3,
+            timestamp: "19:45:04",
+            level: "ERROR",
+            source: "SMAPI",
+            message: "Skipped mod 'Earthy Recolour' because required dependency 'Generic Mod Config Menu' is disabled.",
+          },
+        ],
+      };
+    }
+    return invoke<LogReport>("get_smapi_log");
+  },
+
+  async clearSmapiLog(): Promise<LogMaintenanceResult> {
+    if (!isTauriRuntime()) {
+      return { actionTaken: "cleared", message: "预览模式：已清空日志" };
+    }
+    return invoke<LogMaintenanceResult>("clear_smapi_log");
+  },
+
+  async cleanupRotatedLogs(): Promise<LogMaintenanceResult> {
+    if (!isTauriRuntime()) {
+      return { actionTaken: "cleaned_archives", message: "预览模式：已清理旧归档日志" };
+    }
+    return invoke<LogMaintenanceResult>("cleanup_rotated_logs");
+  },
+
+  async listSaveFolders(): Promise<SaveFolderInfo[]> {
+    if (!isTauriRuntime()) {
+      return [
+        {
+          name: "StarlightFarm_382910412",
+          path: "C:\\Users\\Farmer\\AppData\\Roaming\\StardewValley\\Saves\\StarlightFarm_382910412",
+          modifiedAt: "2026-12-27 18:20",
+          sizeBytes: 3_420_192,
+          farmerName: "阿星",
+          farmName: "星光",
+          season: "秋季",
+          day: 14,
+          year: 3,
+          money: 285400,
+          playTimeMinutes: 4920,
+          gameVersion: "1.6.15",
+          hasMainFile: true,
+          hasSaveGameInfo: true,
+          hasOldBackup: true,
+          xmlValid: true,
+          integrityIssues: [],
+          modRiskLevel: "danger",
+          detectedMods: [
+            {
+              name: "Stardew Valley Expanded (SVE 扩展)",
+              uniqueIdHint: "FlashShifter.StardewValleyExpandedCP",
+              riskLevel: "high",
+              reason: "存档中包含 SVE 专属地图和剧情数据，用无 Mod 或不含 SVE 的方案打开极易闪退或损坏存档！",
+              activeInCurrentProfile: false,
+            },
+          ],
+          customLocations: ["Custom_BlueMoonVineyard", "Custom_GrandpasShed"],
+          modDataPrefixes: ["FlashShifter.StardewValleyExpandedCP"],
+        },
+      ];
+    }
+    return invoke<SaveFolderInfo[]>("list_save_folders");
+  },
+
+  async listSaveBackups(): Promise<BackupFileInfo[]> {
+    if (!isTauriRuntime()) return [];
+    return invoke<BackupFileInfo[]>("list_save_backups");
+  },
+
+  async createSaveBackup(savePath: string): Promise<BackupFileInfo> {
+    if (!isTauriRuntime()) {
+      return {
+        fileName: "StarlightFarm_20261227.zip",
+        path: "backup.zip",
+        saveName: "StarlightFarm",
+        createdAt: "2026-12-27 20:00:00",
+        sizeBytes: 980_000,
+      };
+    }
+    return invoke<BackupFileInfo>("create_save_backup", { savePath });
+  },
+
+  async restoreSaveBackup(backupPath: string): Promise<string> {
+    if (!isTauriRuntime()) return "预览模式：已模拟恢复";
+    return invoke<string>("restore_save_backup", { backupPath });
+  },
+
+  async getBackupDir(): Promise<string> {
+    if (!isTauriRuntime()) return "C:\\Users\\Farmer\\AppData\\Local\\DewShed\\SaveBackups";
+    return invoke<string>("get_backup_dir");
+  },
+};

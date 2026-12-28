@@ -1,0 +1,78 @@
+name: Cross-Platform Release Build
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+          - platform: macos-latest
+            args: "--target x86_64-apple-darwin"
+          - platform: ubuntu-22.04
+            args: ""
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Install Linux Tauri system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run Rust backend tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Tauri application
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "DewShed v__VERSION__ (星露木屋)"
+          releaseBody: |
+            ## 🏡 DewShed v__VERSION__ — 星露木屋首个正式版
+
+            面向《星露谷物语》玩家的跨平台像素暖木风 Mod 管理器（Windows / macOS / Linux & Steam Deck）。
+
+            ### 核心功能
+            - 🪵 **像素暖木风双主题**（晴日牧场 / 萤火夏夜）与自定义木质下拉组件
+            - 📦 **拖拽免解压安装**（支持 `.zip` / `.7z` / 文件夹），覆盖更新自动保留 `config.json`
+            - 🧩 **依赖与冲突体检**：缺失前置直达搜索、已停用前置一键启用
+            - 🗂️ **多玩法方案隔离**（基于 SMAPI `--mods-path`）与一键启动星露谷
+            - 🐔 **存档管理与防坏档预警**：解析农夫/日期/时长/金币、检查 XML 完整性与 SVE/RSV/自定义农场等扩展依赖、支持无损隐藏坏档与快照备份恢复
+            - 📋 **日志诊断与体积保护**：默认展示最新 100 条并自动定位底部、按需加载更早日志、一键清空与 5MB 自动轮转清理
+            - 📖 **内置小白图文使用说明**与新手 3 步快速上手引导
+
+            > 展开下方 **Assets** 下载对应系统的安装包即可使用！
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}

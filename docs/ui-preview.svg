@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="640" viewBox="0 0 1100 640">
+  <!-- Window Frame -->
+  <rect x="8" y="8" width="1084" height="624" rx="12" fill="#4D250F" />
+  <rect x="12" y="12" width="1076" height="616" rx="10" fill="#E9D2A6" />
+
+  <!-- Native Window Title Bar -->
+  <path d="M12,22 Q12,12 22,12 L1078,12 Q1088,12 1088,22 L1088,46 L12,46 Z" fill="#4D2611" />
+  <circle cx="34" cy="29" r="6" fill="#E05A50" />
+  <circle cx="54" cy="29" r="6" fill="#F0B941" />
+  <circle cx="74" cy="29" r="6" fill="#68B844" />
+  <text x="550" y="34" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13" font-weight="700" fill="#F6DFC0">DewShed · 星露木屋（示意图 · 不含真实本机数据）</text>
+
+  <!-- Left Wooden Sidebar -->
+  <rect x="12" y="46" width="224" height="582" fill="#69371B" />
+  <rect x="232" y="46" width="4" height="582" fill="#4D250F" />
+  <rect x="12" y="46" width="220" height="82" fill="#4D2611" />
+
+  <!-- Sidebar Logo -->
+  <rect x="28" y="62" width="48" height="48" rx="6" fill="#34568A" stroke="#E3A75B" stroke-width="2.5" />
+  <g transform="translate(36, 70) scale(2)" shape-rendering="crispEdges">
+    <rect x="6" y="3" width="4" height="1" fill="#922E24" />
+    <rect x="4" y="4" width="8" height="1" fill="#C44836" />
+    <rect x="2" y="5" width="12" height="2" fill="#E46850" />
+    <rect x="2" y="7" width="12" height="7" fill="#D89856" />
+    <rect x="4" y="9" width="3" height="5" fill="#562C12" />
+    <rect x="8" y="9" width="4" height="3" fill="#FFF6B2" />
+    <rect x="1" y="14" width="14" height="1" fill="#60B03E" />
+  </g>
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif">
+    <text x="88" y="85" font-size="18" font-weight="900" fill="#FFF4DC">DewShed</text>
+    <text x="88" y="103" font-size="11" font-weight="600" fill="#E5B87B">星露木屋 · Mod 工坊</text>
+
+    <!-- Nav Items -->
+    <rect x="24" y="142" width="196" height="46" rx="6" fill="#FDF3DC" stroke="#E3A75B" stroke-width="2" />
+    <text x="42" y="164" font-size="13" font-weight="800" fill="#3F2110">📦 我的 Mod 库</text>
+    <text x="42" y="180" font-size="10" fill="#9A6E4A">拖入即装 · 开关管理</text>
+    <rect x="184" y="156" width="24" height="18" rx="4" fill="#F5E2BA" />
+    <text x="196" y="169" text-anchor="middle" font-size="11" font-weight="800" fill="#754A2B">4</text>
+
+    <text x="42" y="216" font-size="13" font-weight="700" fill="#F6DFC0">🗂️ 玩法方案</text>
+    <text x="42" y="231" font-size="10" fill="#D9B78E">多套 Mod 隔离切换</text>
+
+    <text x="42" y="268" font-size="13" font-weight="700" fill="#F6DFC0">🐔 存档管理</text>
+    <text x="42" y="283" font-size="10" fill="#D9B78E">存档体检 · 防坏档 · 备份</text>
+
+    <text x="42" y="320" font-size="13" font-weight="700" fill="#F6DFC0">📋 日志诊断</text>
+    <text x="42" y="335" font-size="10" fill="#D9B78E">闪退排错 · 自动轮转</text>
+
+    <text x="42" y="372" font-size="13" font-weight="700" fill="#F6DFC0">⚙️ 环境与设置</text>
+    <text x="42" y="387" font-size="10" fill="#D9B78E">目录、底座与常用站点</text>
+
+    <text x="42" y="424" font-size="13" font-weight="700" fill="#F6DFC0">📖 使用说明</text>
+    <text x="42" y="439" font-size="10" fill="#D9B78E">小白图文上手手册</text>
+
+    <!-- Bottom tip card -->
+    <rect x="24" y="492" width="196" height="74" rx="6" fill="#4D2611" stroke="#A66D36" stroke-width="1.5" />
+    <text x="36" y="513" font-size="11" font-weight="800" fill="#FFD580">✨ 小白零门槛提示</text>
+    <text x="36" y="532" font-size="10" fill="#F4DEC0">压缩包不用解压，直接拖进</text>
+    <text x="36" y="548" font-size="10" fill="#F4DEC0">窗口即可自动装好！</text>
+
+    <rect x="24" y="578" width="124" height="32" rx="6" fill="#8C4D28" stroke="#4D2611" stroke-width="2" />
+    <text x="86" y="599" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF3DC">🌙 萤火夏夜</text>
+    <rect x="156" y="578" width="64" height="32" rx="6" fill="#4D2611" />
+    <text x="188" y="599" text-anchor="middle" font-size="10" font-weight="700" fill="#E8BC7C">跨平台</text>
+  </g>
+
+  <!-- Top Header Banner -->
+  <rect x="236" y="46" width="852" height="62" fill="#FDF3DC" />
+  <rect x="236" y="106" width="852" height="3" fill="#7A411F" />
+
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif">
+    <!-- Custom Wood Profile Dropdown -->
+    <rect x="256" y="60" width="186" height="34" rx="6" fill="#F5E2BA" stroke="#7A411F" stroke-width="2" />
+    <text x="272" y="82" font-size="12" font-weight="800" fill="#3F2110">🏡 默认农场 (Mods)  ▾</text>
+
+    <!-- SMAPI Ready Pill -->
+    <rect x="454" y="62" width="194" height="30" rx="6" fill="#DFF0D2" stroke="#58A638" stroke-width="2" />
+    <circle cx="470" cy="77" r="4.5" fill="#58A638" />
+    <text x="482" y="81" font-size="11" font-weight="800" fill="#2E5C1B">Mod 底座就绪 · SMAPI 4.1</text>
+
+    <!-- Header Action Buttons -->
+    <rect x="698" y="61" width="86" height="32" rx="5" fill="#F5E2BA" stroke="#7A411F" stroke-width="2" />
+    <text x="741" y="81" text-anchor="middle" font-size="11" font-weight="800" fill="#3F2110">+ 添加 Mod</text>
+
+    <rect x="794" y="61" width="96" height="32" rx="5" fill="#E6A235" stroke="#A66914" stroke-width="2" />
+    <text x="842" y="81" text-anchor="middle" font-size="11" font-weight="800" fill="#3D1F0A">✨ 有 1 个更新</text>
+
+    <rect x="900" y="59" width="166" height="36" rx="6" fill="#58A638" stroke="#386E20" stroke-width="2.5" />
+    <text x="983" y="82" text-anchor="middle" font-size="13" font-weight="900" fill="#FFFFFF">▶  启动星露谷</text>
+
+    <!-- Beginner 3-Step Strip -->
+    <rect x="256" y="124" width="812" height="122" rx="8" fill="#FDF3DC" stroke="#E3A75B" stroke-width="3" />
+    <text x="276" y="150" font-size="13" font-weight="900" fill="#3F2110">🏡 第一次玩 Mod？跟着这 3 步，3 分钟就能进游戏！</text>
+    <rect x="914" y="133" width="136" height="24" rx="5" fill="#E6A235" stroke="#A66914" stroke-width="1.5" />
+    <text x="982" y="149" text-anchor="middle" font-size="11" font-weight="800" fill="#3D1F0A">✨ 新手必装推荐清单</text>
+
+    <rect x="276" y="164" width="248" height="68" rx="6" fill="#F5E2BA" stroke="#58A638" stroke-width="2" />
+    <text x="288" y="185" font-size="12" font-weight="800" fill="#3F2110">第 1 步：装好 SMAPI 底座</text>
+    <text x="470" y="185" font-size="11" font-weight="800" fill="#46962C">✓ 已就绪</text>
+    <text x="288" y="206" font-size="10.5" fill="#754A2B">已检测到 SMAPI，所有 Mod 均可加载</text>
+
+    <rect x="538" y="164" width="248" height="68" rx="6" fill="#F5E2BA" stroke="#58A638" stroke-width="2" />
+    <text x="550" y="185" font-size="12" font-weight="800" fill="#3F2110">第 2 步：拖入 Mod 压缩包</text>
+    <text x="722" y="185" font-size="11" font-weight="800" fill="#46962C">✓ 已装 4 个</text>
+    <text x="550" y="206" font-size="10.5" fill="#754A2B">.zip / .7z 免解压，拖进窗口自动整理</text>
+
+    <rect x="800" y="164" width="248" height="68" rx="6" fill="#F5E2BA" stroke="#7A411F" stroke-width="2" />
+    <text x="812" y="185" font-size="12" font-weight="800" fill="#3F2110">第 3 步：一键启动开玩！</text>
+    <text x="812" y="206" font-size="10.5" fill="#754A2B">确认无红字提示后点绿色按钮直接进游戏</text>
+
+    <!-- 4 Stat Cards -->
+    <rect x="256" y="262" width="192" height="64" rx="6" fill="#FDF3DC" stroke="#7A411F" stroke-width="2.5" />
+    <text x="272" y="284" font-size="11" font-weight="700" fill="#9A6E4A">Mod 总数</text>
+    <text x="272" y="314" font-size="24" font-weight="900" fill="#3F2110">4</text>
+
+    <rect x="462" y="262" width="192" height="64" rx="6" fill="#FDF3DC" stroke="#7A411F" stroke-width="2.5" />
+    <text x="478" y="284" font-size="11" font-weight="700" fill="#9A6E4A">已启用</text>
+    <text x="478" y="314" font-size="24" font-weight="900" fill="#58A638">3</text>
+
+    <rect x="668" y="262" width="192" height="64" rx="6" fill="#FDF3DC" stroke="#7A411F" stroke-width="2.5" />
+    <text x="684" y="284" font-size="11" font-weight="700" fill="#9A6E4A">依赖 / 冲突异常</text>
+    <text x="684" y="314" font-size="24" font-weight="900" fill="#D94B43">1</text>
+
+    <rect x="874" y="262" width="194" height="64" rx="6" fill="#FDF3DC" stroke="#7A411F" stroke-width="2.5" />
+    <text x="890" y="284" font-size="11" font-weight="700" fill="#9A6E4A">可更新版本</text>
+    <text x="890" y="314" font-size="24" font-weight="900" fill="#A66914">1</text>
+
+    <!-- Sample Mod Cards Grid -->
+    <!-- Card 1: Tractor Mod -->
+    <rect x="256" y="344" width="398" height="256" rx="8" fill="#FDF3DC" stroke="#E6A235" stroke-width="3" />
+    <text x="276" y="376" font-size="16" font-weight="900" fill="#3F2110">Tractor Mod (拖拉机)</text>
+    <rect x="276" y="388" width="56" height="20" rx="4" fill="#F5E2BA" stroke="#7A411F" stroke-width="1" />
+    <text x="304" y="402" text-anchor="middle" font-size="10.5" font-weight="800" fill="#754A2B">v4.19.0</text>
+    <rect x="340" y="388" width="84" height="20" rx="4" fill="#DCEBF7" />
+    <text x="382" y="402" text-anchor="middle" font-size="10.5" font-weight="800" fill="#4B8EC7">⚡ 玩法功能</text>
+    <rect x="432" y="388" width="88" height="20" rx="4" fill="#E6A235" stroke="#A66914" stroke-width="1" />
+    <text x="476" y="402" text-anchor="middle" font-size="10.5" font-weight="800" fill="#3D1F0A">↑ 新版 v4.20</text>
+
+    <!-- Green Toggle ON -->
+    <rect x="588" y="358" width="48" height="26" rx="5" fill="#58A638" stroke="#386E20" stroke-width="2" />
+    <rect x="612" y="362" width="18" height="18" rx="3" fill="#FFFDF6" stroke="#4D250F" stroke-width="1.5" />
+
+    <text x="276" y="432" font-size="11" fill="#9A6E4A">作者: Pathoschild · Pathoschild.TractorMod</text>
+    <text x="276" y="460" font-size="12" fill="#754A2B">在罗宾处建造拖拉机车库，一键高效耕地、播种、</text>
+    <text x="276" y="480" font-size="12" fill="#754A2B">浇水与收割，二周目解放双手神器！</text>
+
+    <line x1="276" y1="544" x2="634" y2="544" stroke="#D5B88E" stroke-width="1.5" />
+    <text x="276" y="574" font-size="11" fill="#9A6E4A">📁 TractorMod</text>
+    <rect x="492" y="556" width="68" height="26" rx="5" fill="#F5E2BA" stroke="#7A411F" stroke-width="1.5" />
+    <text x="526" y="573" text-anchor="middle" font-size="11" font-weight="700" fill="#3F2110">⚙ 调参数</text>
+    <rect x="568" y="556" width="66" height="26" rx="5" fill="#F5E2BA" stroke="#7A411F" stroke-width="1.5" />
+    <text x="601" y="573" text-anchor="middle" font-size="11" font-weight="700" fill="#3F2110">📂 文件夹</text>
+
+    <!-- Card 2: Earthy Recolour with 1-Click Fix -->
+    <rect x="670" y="344" width="398" height="256" rx="8" fill="#FDF3DC" stroke="#D94B43" stroke-width="3" />
+    <text x="690" y="376" font-size="16" font-weight="900" fill="#3F2110">Earthy Recolour (大地色美化)</text>
+    <rect x="690" y="388" width="52" height="20" rx="4" fill="#F5E2BA" stroke="#7A411F" stroke-width="1" />
+    <text x="716" y="402" text-anchor="middle" font-size="10.5" font-weight="800" fill="#754A2B">v1.4.3</text>
+    <rect x="750" y="388" width="96" height="20" rx="4" fill="#DFF0D2" />
+    <text x="798" y="402" text-anchor="middle" font-size="10.5" font-weight="800" fill="#46962C">🎨 美化/内容包</text>
+
+    <!-- Green Toggle ON -->
+    <rect x="1002" y="358" width="48" height="26" rx="5" fill="#58A638" stroke="#386E20" stroke-width="2" />
+    <rect x="1026" y="362" width="18" height="18" rx="3" fill="#FFFDF6" stroke="#4D250F" stroke-width="1.5" />
+
+    <text x="690" y="432" font-size="11" fill="#9A6E4A">作者: DaisyNiko · 示例内容包</text>
+    <text x="690" y="460" font-size="12" fill="#754A2B">柔和护眼的绘本大地色调地图美化，</text>
+    <text x="690" y="478" font-size="12" fill="#754A2B">支持可视化一键切换季节细节配色。</text>
+
+    <!-- Red Dependency Fix Banner -->
+    <rect x="690" y="492" width="358" height="40" rx="6" fill="#F9DFDC" stroke="#D94B43" stroke-width="1.5" />
+    <text x="702" y="516" font-size="11" font-weight="800" fill="#C4332C">⚠ 前置「GMCM」已安装但未启用</text>
+    <rect x="944" y="499" width="94" height="26" rx="4" fill="#58A638" stroke="#386E20" stroke-width="1.5" />
+    <text x="991" y="516" text-anchor="middle" font-size="10.5" font-weight="800" fill="#FFFFFF">一键启用前置</text>
+
+    <line x1="690" y1="544" x2="1048" y2="544" stroke="#D5B88E" stroke-width="1.5" />
+    <text x="690" y="574" font-size="11" fill="#9A6E4A">📁 EarthyRecolour</text>
+    <rect x="906" y="556" width="68" height="26" rx="5" fill="#F5E2BA" stroke="#7A411F" stroke-width="1.5" />
+    <text x="940" y="573" text-anchor="middle" font-size="11" font-weight="700" fill="#3F2110">⚙ 调参数</text>
+    <rect x="982" y="556" width="66" height="26" rx="5" fill="#F5E2BA" stroke="#7A411F" stroke-width="1.5" />
+    <text x="1015" y="573" text-anchor="middle" font-size="11" font-weight="700" fill="#3F2110">📂 文件夹</text>
+  </g>
+</svg>

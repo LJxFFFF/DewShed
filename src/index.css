@@ -1,0 +1,235 @@
+@import "tailwindcss";
+
+:root {
+  --bg-meadow: #e9d2a6;
+  --bg-meadow-dot: rgba(140, 82, 38, 0.08);
+  --wood-sidebar: #69371b;
+  --wood-sidebar-dark: #4d2611;
+  --wood-sidebar-light: #8c4d28;
+  --wood-border: #7a411f;
+  --wood-border-dark: #4d250f;
+  --wood-highlight: #e3a75b;
+  --parchment: #fdf3dc;
+  --parchment-soft: #f5e2ba;
+  --parchment-hover: #fff9eb;
+  --ink-primary: #3f2110;
+  --ink-secondary: #754a2b;
+  --ink-muted: #9a6e4a;
+  --grass-green: #58a638;
+  --grass-green-light: #81cf57;
+  --grass-green-dark: #386e20;
+  --honey-gold: #e6a235;
+  --honey-gold-light: #ffd073;
+  --honey-gold-dark: #a66914;
+  --berry-red: #d94b43;
+  --berry-red-light: #f47a73;
+  --berry-red-dark: #8f2620;
+  --stardrop-purple: #8454c7;
+  --sky-blue: #4b8ec7;
+  --shadow-pixel: #542a12;
+}
+
+[data-theme="night"] {
+  --bg-meadow: #211815;
+  --bg-meadow-dot: rgba(245, 198, 120, 0.05);
+  --wood-sidebar: #19120f;
+  --wood-sidebar-dark: #100b09;
+  --wood-sidebar-light: #33241d;
+  --wood-border: #593b29;
+  --wood-border-dark: #120c09;
+  --wood-highlight: #d99b43;
+  --parchment: #2d211c;
+  --parchment-soft: #241a16;
+  --parchment-hover: #382a23;
+  --ink-primary: #f5e6cc;
+  --ink-secondary: #d4b68f;
+  --ink-muted: #9e8160;
+  --grass-green: #509e34;
+  --grass-green-light: #79cc54;
+  --grass-green-dark: #2c5c19;
+  --honey-gold: #d9962b;
+  --honey-gold-light: #f6c463;
+  --honey-gold-dark: #87540b;
+  --berry-red: #cf4b44;
+  --berry-red-light: #ee7a73;
+  --berry-red-dark: #7d201c;
+  --stardrop-purple: #9b6ee0;
+  --sky-blue: #5fa0d8;
+  --shadow-pixel: #0d0806;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: "PingFang SC", "Microsoft YaHei UI", "Hiragino Sans GB", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  color: var(--ink-primary);
+  background-color: var(--bg-meadow);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Cozy warm parchment dot-grain background */
+.stardew-backdrop {
+  background-color: var(--bg-meadow);
+  background-image: radial-gradient(var(--bg-meadow-dot) 1.5px, transparent 1.5px);
+  background-size: 16px 16px;
+}
+
+/* Carved Stardew wooden panel frame */
+.wood-panel {
+  background-color: var(--parchment);
+  border: 3px solid var(--wood-border);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 0 rgba(84, 42, 18, 0.14),
+    0 4px 0 var(--shadow-pixel);
+}
+
+.wood-panel-soft {
+  background-color: var(--parchment-soft);
+  border: 2px solid var(--wood-border);
+  border-radius: 6px;
+  box-shadow: inset 0 2px 0 rgba(84, 42, 18, 0.08);
+}
+
+/* Tactile chunky Stardew pixel button */
+.pixel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 700;
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 60ms ease, filter 100ms ease, box-shadow 60ms ease;
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.pixel-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pixel-btn-green {
+  background-color: var(--grass-green);
+  color: #ffffff;
+  border: 2px solid var(--grass-green-dark);
+  box-shadow:
+    inset 0 2px 0 var(--grass-green-light),
+    0 3px 0 var(--grass-green-dark);
+  text-shadow: 0 1px 0 var(--grass-green-dark);
+}
+
+.pixel-btn-green:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.pixel-btn-green:active:not(:disabled) {
+  box-shadow: inset 0 2px 0 var(--grass-green-dark), 0 1px 0 var(--grass-green-dark);
+}
+
+.pixel-btn-gold {
+  background-color: var(--honey-gold);
+  color: #3d1f0a;
+  border: 2px solid var(--honey-gold-dark);
+  box-shadow:
+    inset 0 2px 0 var(--honey-gold-light),
+    0 3px 0 var(--honey-gold-dark);
+}
+
+.pixel-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.pixel-btn-gold:active:not(:disabled) {
+  box-shadow: inset 0 2px 0 var(--honey-gold-dark), 0 1px 0 var(--honey-gold-dark);
+}
+
+.pixel-btn-red {
+  background-color: var(--berry-red);
+  color: #ffffff;
+  border: 2px solid var(--berry-red-dark);
+  box-shadow:
+    inset 0 2px 0 var(--berry-red-light),
+    0 3px 0 var(--berry-red-dark);
+  text-shadow: 0 1px 0 var(--berry-red-dark);
+}
+
+.pixel-btn-red:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.pixel-btn-wood {
+  background-color: var(--parchment-soft);
+  color: var(--ink-primary);
+  border: 2px solid var(--wood-border);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    0 3px 0 var(--wood-border-dark);
+}
+
+.pixel-btn-wood:hover:not(:disabled) {
+  background-color: var(--parchment-hover);
+}
+
+.pixel-btn-wood:active:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.15), 0 1px 0 var(--wood-border-dark);
+}
+
+/* Pixel badge */
+.pixel-mono {
+  font-family: ui-monospace, "Cascadia Code", "Consolas", "SFMono-Regular", monospace;
+}
+
+/* Bouncing Junimo animation */
+@keyframes junimo-hop {
+  0%, 100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  45% {
+    transform: translateY(-5px) scaleY(1.05);
+  }
+  55% {
+    transform: translateY(-5px) scaleY(1.03);
+  }
+  85% {
+    transform: translateY(1px) scaleY(0.95);
+  }
+}
+
+.animate-junimo-hop {
+  animation: junimo-hop 1.9s ease-in-out infinite;
+}
+
+/* Custom warm wooden scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--parchment-soft);
+  border-left: 2px solid var(--wood-border);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--wood-highlight);
+  border: 2px solid var(--wood-border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--honey-gold);
+}

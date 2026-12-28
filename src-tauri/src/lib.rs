@@ -1,0 +1,292 @@
+mod backups;
+mod discovery;
+mod installer;
+mod logs;
+mod manifest;
+mod models;
+mod mods;
+mod profiles;
+mod semver;
+mod updates;
+
+use std::path::PathBuf;
+
+use serde_json::Value;
+
+use crate::models::{
+    AppSettings, BackupFileInfo, GameEnvironment, InstallSummary, LogMaintenanceResult, LogReport,
+    ModProfile, ModScanResult, ModUpdateInfo, SaveFolderInfo,
+};
+
+#[tauri::command]
+fn get_settings() -> AppSettings {
+    profiles::load_settings()
+}
+
+#[tauri::command]
+fn save_app_settings(settings: AppSettings) -> Result<AppSettings, String> {
+    profiles::save_settings(&settings)?;
+    Ok(settings)
+}
+
+#[tauri::command]
+fn get_environment() -> GameEnvironment {
+    let mut settings = profiles::load_settings();
+    let profile = profiles::active_profile(&settings);
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+
+    // Persist auto-discovered or normalized game path (auto-heals old mixed-slash paths)
+    if let Some(found) = &env.game_path {
+        if settings.game_path.as_deref() != Some(found.as_str()) {
+            settings.game_path = Some(found.clone());
+            let _ = profiles::save_settings(&settings);
+        }
+    }
+    env
+}
+
+#[tauri::command]
+fn set_game_path(path: String) -> Result<GameEnvironment, String> {
+    let normalized = discovery::normalize_game_dir(&PathBuf::from(&path));
+    if !normalized.is_dir() {
+        return Err("所选路径不是有效的文件夹".to_string());
+    }
+    let mut settings = profiles::load_settings();
+    settings.game_path = Some(normalized.to_string_lossy().to_string());
+    profiles::save_settings(&settings)?;
+
+    let profile = profiles::active_profile(&settings);
+    Ok(discovery::inspect_environment(
+        settings.game_path.as_deref(),
+        &profile.folder_name,
+    ))
+}
+
+#[tauri::command]
+fn scan_active_mods() -> Result<ModScanResult, String> {
+    let settings = profiles::load_settings();
+    let profile = profiles::active_profile(&settings);
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+
+    let Some(mods_path) = env.mods_path else {
+        return Ok(ModScanResult {
+            mods: Vec::new(),
+            total_count: 0,
+            enabled_count: 0,
+            issue_count: 0,
+            parse_errors: Vec::new(),
+        });
+    };
+
+    Ok(mods::scan_mods(
+        &PathBuf::from(mods_path),
+        env.smapi_version.as_deref(),
+    ))
+}
+
+#[tauri::command]
+fn toggle_mod_enabled(folder_path: String, enable: bool) -> Result<String, String> {
+    let settings = profiles::load_settings();
+    let profile = profiles::active_profile(&settings);
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+    let mods_root = env
+        .mods_path
+        .ok_or_else(|| "尚未配置星露谷游戏目录".to_string())?;
+    mods::toggle_mod(&PathBuf::from(folder_path), &PathBuf::from(mods_root), enable)
+}
+
+#[tauri::command]
+fn delete_mod_folder(folder_path: String) -> Result<(), String> {
+    let settings = profiles::load_settings();
+    let profile = profiles::active_profile(&settings);
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+    let mods_root = env
+        .mods_path
+        .ok_or_else(|| "尚未配置星露谷游戏目录".to_string())?;
+    mods::delete_mod(&PathBuf::from(folder_path), &PathBuf::from(mods_root))
+}
+
+#[tauri::command]
+fn install_mods(paths: Vec<String>) -> Result<InstallSummary, String> {
+    let settings = profiles::load_settings();
+    let profile = profiles::active_profile(&settings);
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+    let mods_root = env
+        .mods_path
+        .ok_or_else(|| "请先在「环境与设置」中指定星露谷游戏目录".to_string())?;
+    Ok(installer::install_from_paths(
+        &paths,
+        &PathBuf::from(mods_root),
+    ))
+}
+
+#[tauri::command]
+fn read_mod_config(config_path: String) -> Result<Value, String> {
+    mods::read_mod_config(&PathBuf::from(config_path))
+}
+
+#[tauri::command]
+fn write_mod_config(config_path: String, config: Value) -> Result<(), String> {
+    mods::write_mod_config(&PathBuf::from(config_path), config)
+}
+
+#[tauri::command]
+async fn check_updates() -> Result<Vec<ModUpdateInfo>, String> {
+    let settings = profiles::load_settings();
+    let profile = profiles::active_profile(&settings);
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+    let mods_root = env
+        .mods_path
+        .ok_or_else(|| "尚未配置星露谷游戏目录".to_string())?;
+    let scanned = mods::scan_mods(&PathBuf::from(mods_root), env.smapi_version.as_deref());
+    updates::check_mod_updates(scanned.mods, env.smapi_version).await
+}
+
+#[tauri::command]
+fn switch_profile(profile_id: String) -> Result<AppSettings, String> {
+    let mut settings = profiles::load_settings();
+    if !settings.profiles.iter().any(|p| p.id == profile_id) {
+        return Err("找不到该预设方案".to_string());
+    }
+    settings.active_profile_id = profile_id;
+    profiles::save_settings(&settings)?;
+    Ok(settings)
+}
+
+#[tauri::command]
+fn create_new_profile(
+    name: String,
+    description: String,
+    icon: String,
+) -> Result<ModProfile, String> {
+    let mut settings = profiles::load_settings();
+    let game_path = settings.game_path.as_deref().map(PathBuf::from);
+    profiles::create_profile(&mut settings, name, description, icon, game_path.as_deref())
+}
+
+#[tauri::command]
+fn remove_profile(profile_id: String, delete_files: bool) -> Result<AppSettings, String> {
+    let mut settings = profiles::load_settings();
+    let game_path = settings.game_path.as_deref().map(PathBuf::from);
+    profiles::delete_profile(&mut settings, &profile_id, delete_files, game_path.as_deref())?;
+    Ok(settings)
+}
+
+#[tauri::command]
+fn launch_game() -> Result<String, String> {
+    let settings = profiles::load_settings();
+    let profile = profiles::active_profile(&settings);
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+    let game_path = env
+        .game_path
+        .ok_or_else(|| "请先设置星露谷游戏安装目录".to_string())?;
+    profiles::launch_smapi(&PathBuf::from(game_path), &profile.folder_name)
+}
+
+#[tauri::command]
+fn open_folder(path: String) -> Result<(), String> {
+    let p = discovery::normalize_display_path(&PathBuf::from(&path));
+    if !p.exists() {
+        std::fs::create_dir_all(&p)
+            .map_err(|e| format!("无法创建并打开目录 ({}): {}", p.display(), e))?;
+    }
+    profiles::open_in_file_manager(&p)
+}
+
+#[tauri::command]
+fn get_smapi_log() -> LogReport {
+    let settings = profiles::load_settings();
+    logs::read_smapi_log(&settings)
+}
+
+#[tauri::command]
+fn clear_smapi_log() -> Result<LogMaintenanceResult, String> {
+    logs::clear_smapi_log()
+}
+
+#[tauri::command]
+fn cleanup_rotated_logs() -> Result<LogMaintenanceResult, String> {
+    logs::cleanup_rotated_logs()
+}
+
+#[tauri::command]
+fn list_save_folders() -> Vec<SaveFolderInfo> {
+    let settings = profiles::load_settings();
+    let profile = profiles::active_profile(&settings);
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+    let active_mods = env
+        .mods_path
+        .map(|p| mods::scan_mods(&PathBuf::from(p), env.smapi_version.as_deref()).mods)
+        .unwrap_or_default();
+    backups::list_saves(&active_mods)
+}
+
+#[tauri::command]
+fn list_save_backups() -> Vec<BackupFileInfo> {
+    let settings = profiles::load_settings();
+    let dir = settings
+        .backup_dir
+        .map(PathBuf::from)
+        .unwrap_or_else(backups::default_backup_dir);
+    backups::list_backups(&dir)
+}
+
+#[tauri::command]
+fn create_save_backup(save_path: String) -> Result<BackupFileInfo, String> {
+    let settings = profiles::load_settings();
+    let dir = settings
+        .backup_dir
+        .map(PathBuf::from)
+        .unwrap_or_else(backups::default_backup_dir);
+    backups::create_save_backup(&PathBuf::from(save_path), &dir)
+}
+
+#[tauri::command]
+fn restore_save_backup(backup_path: String) -> Result<String, String> {
+    let saves_root = discovery::default_saves_dir()
+        .ok_or_else(|| "无法定位星露谷默认存档目录".to_string())?;
+    backups::restore_save_backup(&PathBuf::from(backup_path), &saves_root)
+}
+
+#[tauri::command]
+fn get_backup_dir() -> String {
+    let settings = profiles::load_settings();
+    settings
+        .backup_dir
+        .unwrap_or_else(|| backups::default_backup_dir().to_string_lossy().to_string())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            get_settings,
+            save_app_settings,
+            get_environment,
+            set_game_path,
+            scan_active_mods,
+            toggle_mod_enabled,
+            delete_mod_folder,
+            install_mods,
+            read_mod_config,
+            write_mod_config,
+            check_updates,
+            switch_profile,
+            create_new_profile,
+            remove_profile,
+            launch_game,
+            open_folder,
+            get_smapi_log,
+            clear_smapi_log,
+            cleanup_rotated_logs,
+            list_save_folders,
+            list_save_backups,
+            create_save_backup,
+            restore_save_backup,
+            get_backup_dir,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running DewShed");
+}

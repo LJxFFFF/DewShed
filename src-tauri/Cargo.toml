@@ -1,0 +1,33 @@
+[package]
+name = "dewshed"
+version = "0.1.0"
+license = "MIT"
+description = "DewShed — Cross-platform Stardew Valley Mod Manager (Windows / macOS / Linux)"
+authors = ["LJxFFFF"]
+edition = "2021"
+
+[lib]
+name = "dewshed_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+json5 = "0.4"
+walkdir = "2"
+zip = { version = "2", default-features = false, features = ["deflate", "bzip2"] }
+sevenz-rust = "0.6"
+tempfile = "3"
+dirs = "5"
+chrono = { version = "0.4", features = ["serde"] }
+open = "5"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"

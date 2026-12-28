@@ -1,0 +1,658 @@
+import React, { useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  ExternalLink,
+  FolderPlus,
+  Play,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Upload,
+  X,
+} from "lucide-react";
+import type {
+  GameEnvironment,
+  ModInfo,
+  ModScanResult,
+  ModUpdateInfo,
+} from "../types/mod";
+import { ModCard } from "./ModCard";
+import { JunimoIcon, ShedIcon, StardropIcon, WoodenChestIcon } from "./PixelIcons";
+
+type FilterMode = "all" | "enabled" | "disabled" | "issues" | "updates" | "config";
+
+interface ModListViewProps {
+  env: GameEnvironment | null;
+  scan: ModScanResult;
+  updatesMap: Record<string, ModUpdateInfo>;
+  loading: boolean;
+  busyFolder: string | null;
+  showBeginnerGuide: boolean;
+  onDismissBeginnerGuide: () => void;
+  onRefresh: () => void;
+  onToggleMod: (mod: ModInfo) => void;
+  onEnableByUniqueId: (uniqueId: string) => void;
+  onOpenConfig: (mod: ModInfo) => void;
+  onOpenFolder: (path: string) => void;
+  onDeleteMod: (mod: ModInfo) => void;
+  onPickArchives: () => void;
+  onPickFolders: () => void;
+  onPickGamePath: () => void;
+  onLaunchGame: () => void;
+  onGoBackups: () => void;
+  onOpenExternalUrl: (url: string) => void;
+}
+
+const STARTER_RECOMMENDED_MODS = [
+  {
+    name: "Content Patcher（内容替换底座）",
+    tag: "必装前置",
+    desc: "几乎所有画风美化、人物立绘和剧情扩展都依赖它，先装它准没错！",
+    url: "https://www.nexusmods.com/stardewvalley/mods/1915",
+  },
+  {
+    name: "Generic Mod Config Menu（游戏内设置菜单）",
+    tag: "必装前置",
+    desc: "让你直接在游戏标题页用鼠标开关各个 Mod 的功能，再也不用改代码文件。",
+    url: "https://www.nexusmods.com/stardewvalley/mods/5098",
+  },
+  {
+    name: "Lookup Anything（万物百科 F1 查攻略）",
+    tag: "通关爽玩",
+    desc: "鼠标指着 NPC、作物或鱼按 F1，立刻查看喜好礼物、生长周期与出没时间。",
+    url: "https://www.nexusmods.com/stardewvalley/mods/541",
+  },
+  {
+    name: "Tractor Mod（农场拖拉机）",
+    tag: "通关爽玩",
+    desc: "二周目解放双手神器！开拖拉机一片片快速耕地、浇水、播种和收割。",
+    url: "https://www.nexusmods.com/stardewvalley/mods/1401",
+  },
+  {
+    name: "DaisyNiko's Earthy Recolour（温柔大地色美化）",
+    tag: "护眼美化",
+    desc: "把原版高饱和草地换成柔和舒适的水彩绘本配色，需要配合 Content Patcher。",
+    url: "https://www.nexusmods.com/stardewvalley/mods/5255",
+  },
+];
+
+export const ModListView: React.FC<ModListViewProps> = ({
+  env,
+  scan,
+  updatesMap,
+  loading,
+  busyFolder,
+  showBeginnerGuide,
+  onDismissBeginnerGuide,
+  onRefresh,
+  onToggleMod,
+  onEnableByUniqueId,
+  onOpenConfig,
+  onOpenFolder,
+  onDeleteMod,
+  onPickArchives,
+  onPickFolders,
+  onPickGamePath,
+  onLaunchGame,
+  onGoBackups,
+  onOpenExternalUrl,
+}) => {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<FilterMode>("all");
+  const [pendingDelete, setPendingDelete] = useState<ModInfo | null>(null);
+  const [showStarterModal, setShowStarterModal] = useState(false);
+
+  const updateCount = useMemo(
+    () => Object.values(updatesMap).filter((u) => u.hasUpdate).length,
+    [updatesMap],
+  );
+
+  const filteredMods = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return scan.mods.filter((m) => {
+      if (filter === "enabled" && !m.enabled) return false;
+      if (filter === "disabled" && m.enabled) return false;
+      if (filter === "issues" && m.issues.length === 0) return false;
+      if (filter === "config" && !m.hasConfig) return false;
+      if (filter === "updates") {
+        const up = updatesMap[m.uniqueId.toLowerCase()];
+        if (!up?.hasUpdate) return false;
+      }
+
+      if (!q) return true;
+      return (
+        m.name.toLowerCase().includes(q) ||
+        m.author.toLowerCase().includes(q) ||
+        m.uniqueId.toLowerCase().includes(q) ||
+        m.description.toLowerCase().includes(q) ||
+        (m.groupName?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [scan.mods, search, filter, updatesMap]);
+
+  const step1Done = Boolean(env?.gamePath && env?.smapiInstalled);
+  const step2Done = scan.totalCount > 0;
+  const step3Ready = step1Done && scan.issueCount === 0;
+
+  const smapiInstallHint =
+    env?.platform === "macos"
+      ? "解压后双击运行 install on macOS.command，按提示输入 1 回车"
+      : env?.platform === "linux"
+        ? "解压后在终端运行 ./install on Linux.sh，按提示输入 1 回车"
+        : "解压后双击 install on Windows.bat，黑框里按两次 1 并回车即可";
+
+  // Onboarding when game directory is not found yet
+  if (!env?.gamePath) {
+    return (
+      <div className="mx-auto max-w-2xl py-8">
+        <div className="wood-panel flex flex-col items-center gap-4 p-8 text-center">
+          <ShedIcon size={64} className="animate-junimo-hop" />
+          <h2 className="text-xl font-extrabold">欢迎来到星露木屋！先帮我找到游戏位置</h2>
+          <p className="max-w-md text-sm leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+            还没自动扫描到你的星露谷物语文件夹。点下面绿色按钮选中安装目录（里面有{" "}
+            <span className="pixel-mono font-bold">Stardew Valley</span> 程序文件），之后就能一键拖拽装 Mod 啦！
+          </p>
+          <div className="mt-2 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={onPickGamePath}
+              className="pixel-btn pixel-btn-green px-5 py-2.5 text-sm"
+            >
+              手动选择星露谷目录
+            </button>
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="pixel-btn pixel-btn-wood px-4 py-2.5 text-sm"
+            >
+              <RefreshCw size={15} />
+              <span>重新自动扫描</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Beginner 3-Step Visual Quickstart Card */}
+      {(showBeginnerGuide || !env.smapiInstalled) && (
+        <div
+          className="wood-panel space-y-3.5 p-4"
+          style={{
+            borderColor: step1Done ? "var(--wood-highlight)" : "var(--honey-gold)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShedIcon size={24} />
+              <div>
+                <h3 className="text-sm font-extrabold">
+                  第一次玩 Mod？跟着这 3 步，3 分钟就能进游戏！
+                </h3>
+                <p className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
+                  不用懂代码、不用手动解压、也不用折腾 Steam 启动参数
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowStarterModal(true)}
+                className="pixel-btn pixel-btn-gold px-3 py-1 text-xs"
+              >
+                <Sparkles size={13} />
+                <span>新手必装推荐清单</span>
+              </button>
+              {env.smapiInstalled && (
+                <button
+                  type="button"
+                  onClick={onDismissBeginnerGuide}
+                  className="cursor-pointer rounded p-1 opacity-65 hover:opacity-100"
+                  title="暂时收起（随时可点右上角「新手引导」再打开）"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {/* Step 1 */}
+            <div
+              className="wood-panel-soft flex flex-col justify-between gap-2.5 p-3"
+              style={{
+                borderColor: step1Done ? "var(--grass-green)" : "var(--honey-gold)",
+              }}
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold">第 1 步：装好 SMAPI 底座</span>
+                  {step1Done ? (
+                    <span className="flex items-center gap-1 text-[11px] font-bold text-[#46962C]">
+                      <CheckCircle2 size={14} /> 已就绪
+                    </span>
+                  ) : (
+                    <span className="rounded bg-[#E6A235] px-1.5 py-0.5 text-[10px] font-bold text-[#3d1f0a]">
+                      必做
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+                  {step1Done
+                    ? `已检测到 SMAPI ${env.smapiVersion ? `v${env.smapiVersion}` : ""}，所有 Mod 都可以正常加载！`
+                    : `去官网下载 SMAPI，${smapiInstallHint}，装完点刷新即可。`}
+                </p>
+              </div>
+              {!step1Done && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onOpenExternalUrl("https://smapi.io/")}
+                    className="pixel-btn pixel-btn-gold px-2.5 py-1 text-[11px]"
+                  >
+                    <ExternalLink size={12} />
+                    <span>下载 SMAPI</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onRefresh}
+                    className="pixel-btn pixel-btn-wood px-2.5 py-1 text-[11px]"
+                  >
+                    <RefreshCw size={12} />
+                    <span>装完点我刷新</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Step 2 */}
+            <div
+              className="wood-panel-soft flex flex-col justify-between gap-2.5 p-3"
+              style={{
+                borderColor: step2Done ? "var(--grass-green)" : "var(--wood-border)",
+              }}
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold">第 2 步：拖入 Mod 压缩包</span>
+                  {step2Done ? (
+                    <span className="flex items-center gap-1 text-[11px] font-bold text-[#46962C]">
+                      <CheckCircle2 size={14} /> 已装 {scan.totalCount} 个
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-bold" style={{ color: "var(--ink-muted)" }}>
+                      无需解压
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+                  把下载好的 <span className="pixel-mono font-bold">.zip / .7z</span>{" "}
+                  直接拖进本窗口即可自动整理安装；如出现红字缺少前置，按卡片按钮一键修复。
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={onPickArchives}
+                  className="pixel-btn pixel-btn-wood px-2.5 py-1 text-[11px]"
+                >
+                  <Upload size={12} />
+                  <span>选择压缩包</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onGoBackups}
+                  className="pixel-btn pixel-btn-wood px-2.5 py-1 text-[11px]"
+                  title="装大型 Mod 前先去备份一份通关存档"
+                >
+                  先备份通关存档
+                </button>
+              </div>
+            </div>
+
+            {/* Step 3 */}
+            <div
+              className="wood-panel-soft flex flex-col justify-between gap-2.5 p-3"
+              style={{
+                borderColor: step3Ready && step2Done ? "var(--grass-green)" : "var(--wood-border)",
+              }}
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold">第 3 步：一键启动开玩！</span>
+                  {scan.issueCount > 0 && (
+                    <span className="rounded bg-[#D94B43] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      先修 {scan.issueCount} 处异常
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+                  以后玩 Mod 版直接点下方或右上角绿色「启动星露谷」，会自动带上你当前选择的玩法方案。
+                </p>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  disabled={!env.smapiInstalled}
+                  onClick={onLaunchGame}
+                  className="pixel-btn pixel-btn-green px-3 py-1 text-[11px]"
+                >
+                  <Play size={12} fill="currentColor" />
+                  <span>启动星露谷</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Summary Cards Row */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label="Mod 总数" value={scan.totalCount} accent="var(--ink-primary)" />
+        <StatCard label="已启用" value={scan.enabledCount} accent="var(--grass-green)" />
+        <StatCard
+          label="依赖 / 冲突异常"
+          value={scan.issueCount}
+          accent={scan.issueCount > 0 ? "var(--berry-red)" : "var(--ink-muted)"}
+        />
+        <StatCard
+          label="可更新版本"
+          value={updateCount}
+          accent={updateCount > 0 ? "var(--honey-gold-dark)" : "var(--ink-muted)"}
+        />
+      </div>
+
+      {/* Search & Filter Toolbar */}
+      <div className="wood-panel flex flex-wrap items-center justify-between gap-3 p-3">
+        <div
+          className="flex min-w-[220px] flex-1 items-center gap-2 rounded-md px-3 py-1.5"
+          style={{
+            backgroundColor: "var(--parchment-soft)",
+            border: "2px solid var(--wood-border)",
+          }}
+        >
+          <Search size={15} style={{ color: "var(--ink-muted)" }} />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜索 Mod 名称、作者、UniqueID 或合集..."
+            className="w-full bg-transparent text-sm outline-none placeholder:opacity-60"
+            style={{ color: "var(--ink-primary)" }}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              ["all", `全部 (${scan.totalCount})`],
+              ["enabled", `已启用 (${scan.enabledCount})`],
+              ["disabled", `已停用 (${scan.totalCount - scan.enabledCount})`],
+              ["issues", `异常 (${scan.issueCount})`],
+              ["updates", `可更新 (${updateCount})`],
+              ["config", "可调参数"],
+            ] as [FilterMode, string][]
+          ).map(([key, label]) => {
+            const active = filter === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors"
+                style={
+                  active
+                    ? {
+                        backgroundColor: "var(--wood-border)",
+                        color: "#FFF4DC",
+                      }
+                    : {
+                        backgroundColor: "var(--parchment-soft)",
+                        color: "var(--ink-secondary)",
+                      }
+                }
+              >
+                {label}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+            className="pixel-btn pixel-btn-wood ml-1 px-2.5 py-1.5 text-xs"
+            title="重新扫描当前方案的 Mods 文件夹"
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          </button>
+        </div>
+      </div>
+
+      {/* Parse Errors Alert */}
+      {scan.parseErrors.length > 0 && (
+        <div
+          className="wood-panel-soft p-3 text-xs"
+          style={{ borderColor: "var(--berry-red)" }}
+        >
+          <div className="font-bold text-[#D94B43]">
+            有 {scan.parseErrors.length} 个文件夹的 manifest.json 解析异常：
+          </div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4" style={{ color: "var(--ink-secondary)" }}>
+            {scan.parseErrors.map((err, i) => (
+              <li key={i} className="pixel-mono">
+                {err}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Mod List or Empty Shipping Crate */}
+      {scan.mods.length === 0 ? (
+        <div className="wood-panel flex flex-col items-center gap-4 px-6 py-10 text-center">
+          <WoodenChestIcon size={56} />
+          <div>
+            <h3 className="text-lg font-extrabold">当前方案里还没有 Mod 哦</h3>
+            <p className="mt-1 max-w-md text-xs leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+              把下载好的 <span className="pixel-mono font-bold">.zip / .7z</span>{" "}
+              压缩包直接拖进窗口，星露木屋会自动帮你解包整理好！不知道先装什么？点下面看看「新手必装推荐清单」。
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={onPickArchives}
+              className="pixel-btn pixel-btn-green px-4 py-2 text-xs"
+            >
+              <Upload size={14} />
+              <span>选择 Mod 压缩包安装</span>
+            </button>
+            <button
+              type="button"
+              onClick={onPickFolders}
+              className="pixel-btn pixel-btn-wood px-4 py-2 text-xs"
+            >
+              <FolderPlus size={14} />
+              <span>导入已解压文件夹</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowStarterModal(true)}
+              className="pixel-btn pixel-btn-gold px-4 py-2 text-xs"
+            >
+              <Sparkles size={14} />
+              <span>新手必装推荐清单</span>
+            </button>
+          </div>
+        </div>
+      ) : filteredMods.length === 0 ? (
+        <div className="wood-panel flex flex-col items-center gap-2 py-10 text-center">
+          <JunimoIcon size={40} color="blue" />
+          <p className="text-sm font-bold">没有符合当前搜索或筛选条件的 Mod</p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setFilter("all");
+            }}
+            className="pixel-btn pixel-btn-wood mt-1 px-3 py-1.5 text-xs"
+          >
+            重置筛选
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+          {filteredMods.map((mod) => (
+            <ModCard
+              key={mod.folderPath}
+              mod={mod}
+              updateInfo={updatesMap[mod.uniqueId.toLowerCase()]}
+              busy={busyFolder === mod.folderPath}
+              onToggle={onToggleMod}
+              onOpenConfig={onOpenConfig}
+              onOpenFolder={onOpenFolder}
+              onDeleteRequest={setPendingDelete}
+              onEnableDependency={onEnableByUniqueId}
+              onOpenUpdateUrl={onOpenExternalUrl}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Starter Recommended Mods Modal for Beginners */}
+      {showStarterModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <div className="wood-panel flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden">
+            <div
+              className="flex items-center justify-between px-5 py-3.5"
+              style={{
+                backgroundColor: "var(--parchment-soft)",
+                borderBottom: "2px solid var(--wood-border)",
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <StardropIcon size={22} />
+                <h3 className="text-base font-extrabold">新手零踩坑 · 通关二周目必装清单</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowStarterModal(false)}
+                className="cursor-pointer rounded p-1 hover:bg-black/10"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
+              <p className="text-xs leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+                点击右侧「去下载」前往官方页面，点 <strong>Files → Manual Download</strong>{" "}
+                拿到压缩包后，<strong>不用解压</strong>，直接拖进星露木屋窗口就装好了！
+              </p>
+
+              {STARTER_RECOMMENDED_MODS.map((item) => (
+                <div
+                  key={item.url}
+                  className="wood-panel-soft flex items-center justify-between gap-3 p-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-extrabold">{item.name}</span>
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                        style={{
+                          backgroundColor:
+                            item.tag === "必装前置"
+                              ? "rgba(132, 84, 199, 0.2)"
+                              : "rgba(88, 166, 56, 0.2)",
+                          color:
+                            item.tag === "必装前置"
+                              ? "var(--stardrop-purple)"
+                              : "var(--grass-green-dark)",
+                        }}
+                      >
+                        {item.tag}
+                      </span>
+                    </div>
+                    <p
+                      className="mt-1 text-[11px] leading-relaxed"
+                      style={{ color: "var(--ink-secondary)" }}
+                    >
+                      {item.desc}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenExternalUrl(item.url)}
+                    className="pixel-btn pixel-btn-gold shrink-0 px-3 py-1.5 text-xs"
+                  >
+                    <ExternalLink size={12} />
+                    <span>去下载</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Wooden Modal */}
+      {pendingDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <div className="wood-panel w-full max-w-md space-y-4 p-5">
+            <h3 className="text-base font-extrabold">确认删除这个 Mod？</h3>
+            <p className="text-xs leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+              即将永久删除{" "}
+              <span className="font-bold" style={{ color: "var(--ink-primary)" }}>
+                {pendingDelete.name}
+              </span>{" "}
+              及其所在文件夹（包括它的 config.json）。如果只是暂时不想用，建议关闭右上角开关停用即可。
+            </p>
+            <div className="flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingDelete(null)}
+                className="pixel-btn pixel-btn-wood px-4 py-1.5 text-xs"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = pendingDelete;
+                  setPendingDelete(null);
+                  onDeleteMod(target);
+                }}
+                className="pixel-btn pixel-btn-red px-4 py-1.5 text-xs"
+              >
+                确认删除
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const StatCard: React.FC<{ label: string; value: number; accent: string }> = ({
+  label,
+  value,
+  accent,
+}) => (
+  <div className="wood-panel flex flex-col justify-between px-4 py-3">
+    <span className="text-xs font-bold" style={{ color: "var(--ink-muted)" }}>
+      {label}
+    </span>
+    <span
+      className="pixel-mono mt-1 text-2xl font-extrabold"
+      style={{ color: accent }}
+    >
+      {value}
+    </span>
+  </div>
+);

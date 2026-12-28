@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="230" viewBox="0 0 1100 230">
+  <rect x="4" y="4" width="1092" height="222" rx="12" fill="#7A411F" />
+  <rect x="9" y="9" width="1082" height="212" rx="9" fill="#FDF3DC" />
+
+  <g font-family="PingFang SC, Microsoft YaHei, sans-serif">
+    <text x="550" y="40" text-anchor="middle" font-size="16" font-weight="900" fill="#3F2110">
+      🌱 新手 4 步零门槛 Mod 上手流程
+    </text>
+
+    <!-- Step 1 -->
+    <rect x="28" y="58" width="232" height="142" rx="8" fill="#F5E2BA" stroke="#7A411F" stroke-width="2" />
+    <rect x="44" y="72" width="28" height="28" rx="6" fill="#58A638" stroke="#386E20" stroke-width="2" />
+    <text x="58" y="91" text-anchor="middle" font-size="14" font-weight="900" fill="#FFFFFF">1</text>
+    <text x="82" y="91" font-size="14" font-weight="900" fill="#3F2110">安装 SMAPI 底座</text>
+    <text x="44" y="122" font-size="11.5" fill="#754A2B">去 smapi.io 下载并运行脚本</text>
+    <text x="44" y="142" font-size="11.5" fill="#754A2B">（Win / macOS / Linux）</text>
+    <rect x="44" y="160" width="128" height="24" rx="4" fill="#DFF0D2" stroke="#58A638" stroke-width="1" />
+    <text x="108" y="176" text-anchor="middle" font-size="10.5" font-weight="800" fill="#2E5C1B">只需安装一次</text>
+
+    <text x="275" y="135" text-anchor="middle" font-size="24" font-weight="900" fill="#C67D3B">➔</text>
+
+    <!-- Step 2 -->
+    <rect x="292" y="58" width="232" height="142" rx="8" fill="#F5E2BA" stroke="#7A411F" stroke-width="2" />
+    <rect x="308" y="72" width="28" height="28" rx="6" fill="#E6A235" stroke="#A66914" stroke-width="2" />
+    <text x="322" y="91" text-anchor="middle" font-size="14" font-weight="900" fill="#3D1F0A">2</text>
+    <text x="346" y="91" font-size="14" font-weight="900" fill="#3F2110">拖入 Mod 压缩包</text>
+    <text x="308" y="122" font-size="11.5" fill="#754A2B">.zip / .7z 免解压直接拖进窗口</text>
+    <text x="308" y="142" font-size="11.5" fill="#754A2B">自动剥离嵌套、支持 SVE 多子包</text>
+    <rect x="308" y="160" width="164" height="24" rx="4" fill="#FFF3D4" stroke="#E6A235" stroke-width="1" />
+    <text x="390" y="176" text-anchor="middle" font-size="10.5" font-weight="800" fill="#8C580B">更新自动保留 config.json</text>
+
+    <text x="539" y="135" text-anchor="middle" font-size="24" font-weight="900" fill="#C67D3B">➔</text>
+
+    <!-- Step 3 -->
+    <rect x="556" y="58" width="232" height="142" rx="8" fill="#F5E2BA" stroke="#7A411F" stroke-width="2" />
+    <rect x="572" y="72" width="28" height="28" rx="6" fill="#8454C7" stroke="#4D2A82" stroke-width="2" />
+    <text x="586" y="91" text-anchor="middle" font-size="14" font-weight="900" fill="#FFFFFF">3</text>
+    <text x="610" y="91" font-size="14" font-weight="900" fill="#3F2110">依赖与存档体检</text>
+    <text x="572" y="122" font-size="11.5" fill="#754A2B">自动标红缺前置，一键启用修复</text>
+    <text x="572" y="142" font-size="11.5" fill="#754A2B">存档 Mod 依赖预警 + 一键备份</text>
+    <rect x="572" y="160" width="146" height="24" rx="4" fill="#EFE4FB" stroke="#8454C7" stroke-width="1" />
+    <text x="645" y="176" text-anchor="middle" font-size="10.5" font-weight="800" fill="#5A2D9C">不怕坏档与遗漏前置</text>
+
+    <text x="803" y="135" text-anchor="middle" font-size="24" font-weight="900" fill="#C67D3B">➔</text>
+
+    <!-- Step 4 -->
+    <rect x="820" y="58" width="252" height="142" rx="8" fill="#F5E2BA" stroke="#58A638" stroke-width="2.5" />
+    <rect x="836" y="72" width="28" height="28" rx="6" fill="#58A638" stroke="#386E20" stroke-width="2" />
+    <text x="850" y="91" text-anchor="middle" font-size="14" font-weight="900" fill="#FFFFFF">4</text>
+    <text x="874" y="91" font-size="14" font-weight="900" fill="#3F2110">绿色按钮一键开玩</text>
+    <text x="836" y="122" font-size="11.5" fill="#754A2B">按选定玩法方案直接启动 SMAPI</text>
+    <text x="836" y="142" font-size="11.5" fill="#754A2B">闪退报错可去日志诊断秒定位</text>
+    <rect x="836" y="160" width="142" height="24" rx="4" fill="#58A638" stroke="#386E20" stroke-width="1" />
+    <text x="907" y="176" text-anchor="middle" font-size="10.5" font-weight="800" fill="#FFFFFF">▶ 开启二周目乐趣</text>
+  </g>
+</svg>
