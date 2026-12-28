@@ -7,6 +7,11 @@ export interface ModProfile {
   isDefault: boolean;
 }
 
+export interface ModUserMeta {
+  aliasZh: string;
+  tags: string[];
+}
+
 export interface AppSettings {
   gamePath: string | null;
   activeProfileId: string;
@@ -19,6 +24,7 @@ export interface AppSettings {
   autoManageLogs: boolean;
   showBeginnerGuide: boolean;
   hiddenSaves: string[];
+  modMeta: Record<string, ModUserMeta>;
 }
 
 export interface GameEnvironment {
@@ -251,6 +257,72 @@ export interface SavePerfectionReport {
   unmaxedFriends: VillagerFriendStatus[];
   maxedFriendsCount: number;
   totalFriendsCount: number;
+}
+
+export interface BatchToggleResult {
+  changedCount: number;
+  skippedCount: number;
+  errors: string[];
+}
+
+export interface ProfileCloneResult {
+  profile: ModProfile;
+  copiedFiles: number;
+  copiedBytes: number;
+}
+
+export interface ShareModEntry {
+  uniqueId: string;
+  name: string;
+  author: string;
+  version: string;
+  enabled: boolean;
+  modType: string;
+  updateKeys: string[];
+  downloadUrl: string;
+  aliasZh: string;
+  tags: string[];
+}
+
+export interface ProfileShareList {
+  format: string;
+  schemaVersion: number;
+  exportedAt: string;
+  appVersion: string;
+  profileName: string;
+  profileDescription: string;
+  profileIcon: string;
+  mods: ShareModEntry[];
+}
+
+export interface ShareImportItemAnalysis {
+  entry: ShareModEntry;
+  status: "matched" | "state_mismatch" | "copyable" | "missing";
+  installedVersion: string | null;
+  installedEnabled: boolean | null;
+  copySourceProfileName: string | null;
+}
+
+export interface ShareListImportPreview {
+  list: ProfileShareList;
+  targetProfileId: string;
+  targetProfileName: string;
+  matchedCount: number;
+  mismatchCount: number;
+  copyableCount: number;
+  missingCount: number;
+  extraEnabledCount: number;
+  extraEnabledNames: string[];
+  items: ShareImportItemAnalysis[];
+}
+
+export interface ShareListApplyResult {
+  copiedCount: number;
+  enabledCount: number;
+  disabledCount: number;
+  metaUpdatedCount: number;
+  missingCount: number;
+  warnings: string[];
 }
 
 export type NavTab = "mods" | "profiles" | "logs" | "backups" | "settings" | "guide";

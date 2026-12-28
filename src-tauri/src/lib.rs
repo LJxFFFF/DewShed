@@ -8,6 +8,7 @@ mod mods;
 mod perfection;
 mod profiles;
 mod semver;
+mod share;
 mod updates;
 mod xnb;
 
@@ -16,8 +17,10 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 use crate::models::{
-    AppSettings, BackupFileInfo, GameEnvironment, InstallSummary, LogMaintenanceResult, LogReport,
-    ModProfile, ModScanResult, ModUpdateInfo, SaveFolderInfo, SavePerfectionReport,
+    AppSettings, BackupFileInfo, BatchToggleResult, GameEnvironment, InstallSummary,
+    LogMaintenanceResult, LogReport, ModProfile, ModScanResult, ModUpdateInfo, ProfileCloneResult,
+    ProfileShareList, SaveFolderInfo, SavePerfectionReport, ShareListApplyResult,
+    ShareListImportPreview,
 };
 
 #[tauri::command]
@@ -98,6 +101,24 @@ fn toggle_mod_enabled(folder_path: String, enable: bool) -> Result<String, Strin
 }
 
 #[tauri::command]
+fn batch_toggle_mods_enabled(
+    relative_paths: Vec<String>,
+    enable: bool,
+) -> Result<BatchToggleResult, String> {
+    let settings = profiles::load_settings();
+    let profile = profiles::active_profile(&settings);
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+    let mods_root = env
+        .mods_path
+        .ok_or_else(|| "尚未配置星露谷游戏目录".to_string())?;
+    Ok(mods::batch_toggle_mods(
+        &PathBuf::from(mods_root),
+        &relative_paths,
+        enable,
+    ))
+}
+
+#[tauri::command]
 fn delete_mod_folder(folder_path: String) -> Result<(), String> {
     let settings = profiles::load_settings();
     let profile = profiles::active_profile(&settings);
@@ -164,6 +185,169 @@ fn create_new_profile(
     let mut settings = profiles::load_settings();
     let game_path = settings.game_path.as_deref().map(PathBuf::from);
     profiles::create_profile(&mut settings, name, description, icon, game_path.as_deref())
+}
+
+#[tauri::command]
+fn clone_existing_profile(
+    source_profile_id: String,
+    name: String,
+    description: String,
+    icon: String,
+) -> Result<ProfileCloneResult, String> {
+    let mut settings = profiles::load_settings();
+    let game_path = settings.game_path.as_deref().map(PathBuf::from);
+    profiles::clone_profile(
+        &mut settings,
+        &source_profile_id,
+        name,
+        description,
+        icon,
+        game_path.as_deref(),
+    )
+}
+
+#[tauri::command]
+fn build_profile_share_list(
+    profile_id: String,
+    include_disabled: bool,
+) -> Result<ProfileShareList, String> {
+    let settings = profiles::load_settings();
+    let profile = settings
+        .profiles
+        .iter()
+        .find(|p| p.id == profile_id)
+        .cloned()
+        .ok_or_else(|| "找不到指定的玩法方案".to_string())?;
+    let env = discovery::inspect_environment(settings.game_path.as_deref(), &profile.folder_name);
+    let mods_list = env
+        .mods_path
+        .map(|p| mods::scan_mods(&PathBuf::from(p), env.smapi_version.as_deref()).mods)
+        .unwrap_or_default();
+    Ok(share::build_share_list(
+        &profile,
+        &mods_list,
+        &settings.mod_meta,
+        include_disabled,
+        env!("CARGO_PKG_VERSION"),
+    ))
+}
+
+#[tauri::command]
+fn export_profile_share_list_file(
+    profile_id: String,
+    include_disabled: bool,
+    dest_path: String,
+) -> Result<ProfileShareList, String> {
+    let list = build_profile_share_list(profile_id, include_disabled)?;
+    share::export_share_list_to_file(&list, &PathBuf::from(dest_path))?;
+    Ok(list)
+}
+
+#[tauri::command]
+fn preview_share_list_import(
+    target_profile_id: String,
+    file_path: Option<String>,
+    raw_json: Option<String>,
+) -> Result<ShareListImportPreview, String> {
+    let content = if let Some(fp) = file_path {
+        std::fs::read_to_string(&fp).map_err(|e| format!("无法读取分享清单文件: {}", e))?
+    } else if let Some(raw) = raw_json {
+        raw
+    } else {
+        return Err("请提供分享清单文件或 JSON 内容".to_string());
+    };
+
+    let list = share::parse_share_list_json(&content)?;
+    let settings = profiles::load_settings();
+    let target_profile = settings
+        .profiles
+        .iter()
+        .find(|p| p.id == target_profile_id)
+        .cloned()
+        .ok_or_else(|| "找不到目标玩法方案".to_string())?;
+
+    let target_env =
+        discovery::inspect_environment(settings.game_path.as_deref(), &target_profile.folder_name);
+    let target_mods = target_env
+        .mods_path
+        .as_deref()
+        .map(|p| mods::scan_mods(&PathBuf::from(p), target_env.smapi_version.as_deref()).mods)
+        .unwrap_or_default();
+
+    let mut other_profile_mods = Vec::new();
+    if let Some(gp) = target_env.game_path.as_deref() {
+        let gp_buf = PathBuf::from(gp);
+        for p in &settings.profiles {
+            if p.id == target_profile.id {
+                continue;
+            }
+            let root = gp_buf.join(&p.folder_name);
+            if root.exists() {
+                let scanned = mods::scan_mods(&root, None);
+                other_profile_mods.push((p.name.clone(), scanned.mods));
+            }
+        }
+    }
+
+    Ok(share::analyze_share_list_import(
+        list,
+        &target_profile,
+        &target_mods,
+        &other_profile_mods,
+    ))
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn apply_share_list_import_to_profile(
+    target_profile_id: String,
+    list: ProfileShareList,
+    copy_from_other_profiles: bool,
+    sync_states: bool,
+    disable_extras: bool,
+    import_meta: bool,
+) -> Result<ShareListApplyResult, String> {
+    let mut settings = profiles::load_settings();
+    let target_profile = settings
+        .profiles
+        .iter()
+        .find(|p| p.id == target_profile_id)
+        .cloned()
+        .ok_or_else(|| "找不到目标玩法方案".to_string())?;
+
+    let target_env =
+        discovery::inspect_environment(settings.game_path.as_deref(), &target_profile.folder_name);
+    let target_mods_root = target_env
+        .mods_path
+        .ok_or_else(|| "请先在「环境与设置」中指定星露谷游戏目录".to_string())?;
+
+    let mut other_roots = Vec::new();
+    if let Some(gp) = target_env.game_path.as_deref() {
+        let gp_buf = PathBuf::from(gp);
+        for p in &settings.profiles {
+            if p.id == target_profile.id {
+                continue;
+            }
+            other_roots.push((p.name.clone(), gp_buf.join(&p.folder_name)));
+        }
+    }
+
+    let result = share::apply_share_list_import(
+        &list,
+        &PathBuf::from(target_mods_root),
+        &other_roots,
+        copy_from_other_profiles,
+        sync_states,
+        disable_extras,
+        import_meta,
+        &mut settings,
+    )?;
+
+    if import_meta {
+        profiles::save_settings(&settings)?;
+    }
+
+    Ok(result)
 }
 
 #[tauri::command]
@@ -276,6 +460,7 @@ pub fn run() {
             set_game_path,
             scan_active_mods,
             toggle_mod_enabled,
+            batch_toggle_mods_enabled,
             delete_mod_folder,
             install_mods,
             read_mod_config,
@@ -283,6 +468,11 @@ pub fn run() {
             check_updates,
             switch_profile,
             create_new_profile,
+            clone_existing_profile,
+            build_profile_share_list,
+            export_profile_share_list_file,
+            preview_share_list_import,
+            apply_share_list_import_to_profile,
             remove_profile,
             launch_game,
             open_folder,

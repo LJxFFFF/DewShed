@@ -1,15 +1,31 @@
 import React, { useState } from "react";
-import { Check, FolderOpen, Plus, Trash2 } from "lucide-react";
-import type { AppSettings, GameEnvironment, ModProfile } from "../types/mod";
+import { Check, Copy, FileDown, FolderOpen, Plus, Share2, Trash2 } from "lucide-react";
+import type {
+  AppSettings,
+  GameEnvironment,
+  ModProfile,
+  ShareListApplyResult,
+} from "../types/mod";
 import { ProfileBadgeIcon } from "./PixelIcons";
+import { ExportShareListModal, ImportShareListModal } from "./ShareListModal";
 
 interface ProfilesViewProps {
   settings: AppSettings;
   env: GameEnvironment | null;
   onSwitchProfile: (profileId: string) => void;
   onCreateProfile: (name: string, description: string, icon: string) => Promise<void>;
+  onCloneProfile: (
+    sourceProfileId: string,
+    name: string,
+    description: string,
+    icon: string,
+    switchAfter: boolean,
+  ) => Promise<void>;
   onDeleteProfile: (profileId: string, deleteFiles: boolean) => Promise<void>;
+  onShareListApplied: (res: ShareListApplyResult, targetProfileName: string) => Promise<void>;
   onOpenFolder: (path: string) => void;
+  onOpenExternalUrl: (url: string) => void;
+  onNotify: (type: "success" | "error" | "info" | "warning", title: string, detail?: string) => void;
 }
 
 const ICON_CHOICES = [
@@ -28,8 +44,12 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   env,
   onSwitchProfile,
   onCreateProfile,
+  onCloneProfile,
   onDeleteProfile,
+  onShareListApplied,
   onOpenFolder,
+  onOpenExternalUrl,
+  onNotify,
 }) => {
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
@@ -37,8 +57,46 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
   const [icon, setIcon] = useState("stardrop");
   const [creating, setCreating] = useState(false);
 
+  // Clone modal state
+  const [cloningSource, setCloningSource] = useState<ModProfile | null>(null);
+  const [cloneName, setCloneName] = useState("");
+  const [cloneDesc, setCloneDesc] = useState("");
+  const [cloneIcon, setCloneIcon] = useState("stardrop");
+  const [switchAfterClone, setSwitchAfterClone] = useState(true);
+  const [cloning, setCloning] = useState(false);
+
+  // Share list export / import modals
+  const [exportingProfile, setExportingProfile] = useState<ModProfile | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
+
   const [pendingDelete, setPendingDelete] = useState<ModProfile | null>(null);
   const [deleteFiles, setDeleteFiles] = useState(false);
+
+  const openCloneModal = (source: ModProfile) => {
+    setCloningSource(source);
+    setCloneName(`${source.name} - 副本`);
+    setCloneDesc(`克隆自「${source.name}」`);
+    setCloneIcon(source.icon || "stardrop");
+    setSwitchAfterClone(true);
+  };
+
+  const handleSubmitClone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cloningSource || !cloneName.trim()) return;
+    setCloning(true);
+    try {
+      await onCloneProfile(
+        cloningSource.id,
+        cloneName.trim(),
+        cloneDesc.trim(),
+        cloneIcon,
+        switchAfterClone,
+      );
+      setCloningSource(null);
+    } finally {
+      setCloning(false);
+    }
+  };
 
   const handleSubmitCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,14 +123,25 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowCreate(true)}
-          className="pixel-btn pixel-btn-green px-4 py-2 text-xs"
-        >
-          <Plus size={15} />
-          <span>新建预设方案</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowImportModal(true)}
+            className="pixel-btn pixel-btn-gold px-3.5 py-2 text-xs"
+            title="导入好友分享的 .json Mod 清单并自动比对同步"
+          >
+            <FileDown size={15} />
+            <span>导入分享清单</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCreate(true)}
+            className="pixel-btn pixel-btn-green px-4 py-2 text-xs"
+          >
+            <Plus size={15} />
+            <span>新建预设方案</span>
+          </button>
+        </div>
       </div>
 
       {/* Profiles Grid */}
@@ -135,7 +204,7 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                   目录: {profile.folderName}
                 </span>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {!isActive && (
                     <button
                       type="button"
@@ -143,19 +212,38 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                       className="pixel-btn pixel-btn-green px-3 py-1 text-xs"
                     >
                       <Check size={13} />
-                      <span>切换到此方案</span>
+                      <span>切换</span>
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => openCloneModal(profile)}
+                    className="pixel-btn pixel-btn-wood px-2.5 py-1 text-xs"
+                    title="一键完整复制此方案的所有 Mod 与 config.json 到独立新方案"
+                  >
+                    <Copy size={13} />
+                    <span>克隆</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setExportingProfile(profile)}
+                    className="pixel-btn pixel-btn-wood px-2.5 py-1 text-xs"
+                    title="导出此方案的 Mod 分享清单（不含隐私路径）"
+                  >
+                    <Share2 size={13} />
+                    <span>导出清单</span>
+                  </button>
 
                   {env?.gamePath && (
                     <button
                       type="button"
                       onClick={() => onOpenFolder(folderFull)}
-                      className="pixel-btn pixel-btn-wood px-2.5 py-1 text-xs"
+                      className="pixel-btn pixel-btn-wood px-2 py-1 text-xs"
                       title="打开该方案的 Mods 文件夹"
                     >
                       <FolderOpen size={13} />
-                      <span>打开文件夹</span>
                     </button>
                   )}
 
@@ -265,6 +353,132 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
             </div>
           </form>
         </div>
+      )}
+
+      {/* Clone Profile Modal */}
+      {cloningSource && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <form
+            onSubmit={handleSubmitClone}
+            className="wood-panel w-full max-w-md space-y-4 p-5"
+          >
+            <div>
+              <h3 className="text-base font-extrabold">
+                一键克隆方案「{cloningSource.name}」
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--ink-secondary)" }}>
+                将完整复制原方案中的所有 Mod 文件、启停状态与{" "}
+                <span className="pixel-mono font-bold">config.json</span> 配置到独立新目录，原方案不受任何影响。
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">新方案名称</label>
+              <input
+                type="text"
+                required
+                value={cloneName}
+                onChange={(e) => setCloneName(e.target.value)}
+                placeholder="例如：好友联机测试档"
+                className="w-full rounded-md px-3 py-2 text-sm outline-none"
+                style={{
+                  backgroundColor: "var(--parchment-soft)",
+                  border: "2px solid var(--wood-border)",
+                  color: "var(--ink-primary)",
+                }}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">简介备注（可选）</label>
+              <input
+                type="text"
+                value={cloneDesc}
+                onChange={(e) => setCloneDesc(e.target.value)}
+                className="w-full rounded-md px-3 py-2 text-sm outline-none"
+                style={{
+                  backgroundColor: "var(--parchment-soft)",
+                  border: "2px solid var(--wood-border)",
+                  color: "var(--ink-primary)",
+                }}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold">选择像素图标</label>
+              <div className="grid grid-cols-4 gap-2">
+                {ICON_CHOICES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCloneIcon(c.id)}
+                    className="flex cursor-pointer flex-col items-center gap-1 rounded-md p-2 text-[11px] font-bold"
+                    style={{
+                      backgroundColor:
+                        cloneIcon === c.id
+                          ? "var(--parchment-hover)"
+                          : "var(--parchment-soft)",
+                      border: `2px solid ${
+                        cloneIcon === c.id ? "var(--grass-green)" : "var(--wood-border)"
+                      }`,
+                    }}
+                  >
+                    <ProfileBadgeIcon icon={c.id} size={24} />
+                    <span>{c.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={switchAfterClone}
+                onChange={(e) => setSwitchAfterClone(e.target.checked)}
+              />
+              <span>克隆完成后立即切换到新方案</span>
+            </label>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={cloning}
+                onClick={() => setCloningSource(null)}
+                className="pixel-btn pixel-btn-wood px-4 py-1.5 text-xs"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={cloning || !cloneName.trim()}
+                className="pixel-btn pixel-btn-green px-4 py-1.5 text-xs"
+              >
+                {cloning ? "正在复制文件..." : "开始一键克隆"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Export Mod Share List Modal */}
+      {exportingProfile && (
+        <ExportShareListModal
+          profile={exportingProfile}
+          onClose={() => setExportingProfile(null)}
+          onNotify={onNotify}
+        />
+      )}
+
+      {/* Import Mod Share List Modal */}
+      {showImportModal && (
+        <ImportShareListModal
+          profiles={settings.profiles}
+          initialProfileId={settings.activeProfileId}
+          onClose={() => setShowImportModal(false)}
+          onApplied={onShareListApplied}
+          onOpenExternalUrl={onOpenExternalUrl}
+          onNotify={onNotify}
+        />
       )}
 
       {/* Delete Profile Modal */}

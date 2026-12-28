@@ -9,8 +9,10 @@ import type {
   ModInfo,
   ModScanResult,
   ModUpdateInfo,
+  ModUserMeta,
   NavTab,
   SaveFolderInfo,
+  ShareListApplyResult,
   ToastItem,
 } from "./types/mod";
 import { Sidebar } from "./components/Sidebar";
@@ -46,6 +48,7 @@ const INITIAL_SETTINGS: AppSettings = {
   autoManageLogs: true,
   showBeginnerGuide: true,
   hiddenSaves: [],
+  modMeta: {},
 };
 
 const EMPTY_SCAN: ModScanResult = {
@@ -75,6 +78,7 @@ export const App: React.FC = () => {
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [busyFolder, setBusyFolder] = useState<string | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
   const [draggingOver, setDraggingOver] = useState(false);
   const [editingConfigMod, setEditingConfigMod] = useState<ModInfo | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -321,6 +325,87 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleBatchToggleMods = async (relativePaths: string[], enable: boolean) => {
+    if (relativePaths.length === 0) return;
+    setBatchBusy(true);
+    try {
+      const res = await api.batchToggleModsEnabled(relativePaths, enable);
+      await refreshCore();
+      const actionLabel = enable ? "启用" : "停用";
+      if (res.errors.length > 0) {
+        pushToast(
+          "warning",
+          `批量${actionLabel}部分完成`,
+          `成功 ${res.changedCount} 个，跳过 ${res.skippedCount} 个，失败 ${res.errors.length} 个`,
+        );
+      } else {
+        pushToast(
+          "success",
+          `批量${actionLabel}完成`,
+          `已${actionLabel} ${res.changedCount} 个 Mod${res.skippedCount > 0 ? `（${res.skippedCount} 个原本已是目标状态）` : ""}`,
+        );
+      }
+    } catch (e) {
+      pushToast("error", "批量切换失败", String(e));
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+
+  const handleSaveModMeta = async (uniqueId: string, meta: ModUserMeta) => {
+    const key = uniqueId.trim().toLowerCase();
+    const aliasZh = meta.aliasZh.trim();
+    const tags = Array.from(
+      new Set(meta.tags.map((t) => t.trim()).filter((t) => t.length > 0)),
+    );
+    const nextMeta = { ...(settings.modMeta ?? {}) };
+    if (!aliasZh && tags.length === 0) {
+      delete nextMeta[key];
+    } else {
+      nextMeta[key] = { aliasZh, tags };
+    }
+    await updateSettingsPatch({ modMeta: nextMeta });
+    pushToast("success", "Mod 备注与标签已保存");
+  };
+
+  const handleBatchEditTags = async (
+    uniqueIds: string[],
+    tag: string,
+    mode: "add" | "remove",
+  ) => {
+    const cleanTag = tag.trim();
+    if (!cleanTag || uniqueIds.length === 0) return;
+    const nextMeta = { ...(settings.modMeta ?? {}) };
+    let affected = 0;
+
+    for (const rawId of uniqueIds) {
+      const key = rawId.trim().toLowerCase();
+      const current = nextMeta[key] ?? { aliasZh: "", tags: [] };
+      const curTags = current.tags ?? [];
+      let updatedTags: string[];
+      if (mode === "add") {
+        if (curTags.includes(cleanTag)) continue;
+        updatedTags = [...curTags, cleanTag];
+      } else {
+        if (!curTags.includes(cleanTag)) continue;
+        updatedTags = curTags.filter((t) => t !== cleanTag);
+      }
+      affected += 1;
+      if (!current.aliasZh.trim() && updatedTags.length === 0) {
+        delete nextMeta[key];
+      } else {
+        nextMeta[key] = { aliasZh: current.aliasZh, tags: updatedTags };
+      }
+    }
+
+    await updateSettingsPatch({ modMeta: nextMeta });
+    pushToast(
+      "success",
+      mode === "add" ? `已批量添加标签 #${cleanTag}` : `已批量移除标签 #${cleanTag}`,
+      `更新了 ${affected} 个 Mod`,
+    );
+  };
+
   const handleEnableByUniqueId = async (uniqueId: string) => {
     const target = scan.mods.find(
       (m) => m.uniqueId.toLowerCase() === uniqueId.toLowerCase() && !m.enabled,
@@ -401,6 +486,49 @@ export const App: React.FC = () => {
     } catch (e) {
       pushToast("error", "创建方案失败", String(e));
     }
+  };
+
+  const handleCloneProfile = async (
+    sourceProfileId: string,
+    name: string,
+    description: string,
+    icon: string,
+    switchAfter: boolean,
+  ) => {
+    try {
+      const res = await api.cloneProfile(sourceProfileId, name, description, icon);
+      if (switchAfter) {
+        await api.switchProfile(res.profile.id);
+        setUpdatesMap({});
+      }
+      await refreshCore();
+      const mb = (res.copiedBytes / (1024 * 1024)).toFixed(1);
+      pushToast(
+        "success",
+        `已克隆方案「${res.profile.name}」`,
+        `完整复制了 ${res.copiedFiles} 个文件（约 ${mb} MB）${switchAfter ? "并已自动切换过去" : ""}`,
+      );
+    } catch (e) {
+      pushToast("error", "克隆方案失败", String(e));
+    }
+  };
+
+  const handleShareListApplied = async (
+    res: ShareListApplyResult,
+    targetProfileName: string,
+  ) => {
+    await refreshCore();
+    const parts: string[] = [];
+    if (res.copiedCount > 0) parts.push(`跨方案复制 ${res.copiedCount} 个`);
+    if (res.enabledCount > 0) parts.push(`启用 ${res.enabledCount} 个`);
+    if (res.disabledCount > 0) parts.push(`停用 ${res.disabledCount} 个`);
+    if (res.metaUpdatedCount > 0) parts.push(`导入备注/标签 ${res.metaUpdatedCount} 条`);
+    if (res.missingCount > 0) parts.push(`仍有 ${res.missingCount} 个需手动下载`);
+    pushToast(
+      res.warnings.length > 0 ? "warning" : "success",
+      `已同步分享清单到「${targetProfileName}」`,
+      parts.length > 0 ? parts.join(" · ") : "所有已安装 Mod 均已对齐",
+    );
   };
 
   const handleDeleteProfile = async (profileId: string, deleteFiles: boolean) => {
@@ -553,15 +681,20 @@ export const App: React.FC = () => {
             <ModListView
               env={env}
               scan={scan}
+              modMeta={settings.modMeta ?? {}}
               updatesMap={updatesMap}
               loading={loadingMods}
               busyFolder={busyFolder}
+              batchBusy={batchBusy}
               showBeginnerGuide={settings.showBeginnerGuide}
               onDismissBeginnerGuide={() =>
                 updateSettingsPatch({ showBeginnerGuide: false })
               }
               onRefresh={refreshCore}
               onToggleMod={handleToggleMod}
+              onBatchToggleMods={handleBatchToggleMods}
+              onSaveModMeta={handleSaveModMeta}
+              onBatchEditTags={handleBatchEditTags}
               onEnableByUniqueId={handleEnableByUniqueId}
               onOpenConfig={setEditingConfigMod}
               onOpenFolder={handleOpenFolder}
@@ -581,8 +714,12 @@ export const App: React.FC = () => {
               env={env}
               onSwitchProfile={handleSwitchProfile}
               onCreateProfile={handleCreateProfile}
+              onCloneProfile={handleCloneProfile}
               onDeleteProfile={handleDeleteProfile}
+              onShareListApplied={handleShareListApplied}
               onOpenFolder={handleOpenFolder}
+              onOpenExternalUrl={handleOpenExternalUrl}
+              onNotify={pushToast}
             />
           )}
 

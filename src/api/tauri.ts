@@ -1,10 +1,11 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
   AppSettings,
   BackupFileInfo,
+  BatchToggleResult,
   GameEnvironment,
   InstallSummary,
   LogMaintenanceResult,
@@ -12,8 +13,12 @@ import type {
   ModProfile,
   ModScanResult,
   ModUpdateInfo,
+  ProfileCloneResult,
+  ProfileShareList,
   SaveFolderInfo,
   SavePerfectionReport,
+  ShareListApplyResult,
+  ShareListImportPreview,
 } from "../types/mod";
 
 export function isTauriRuntime(): boolean {
@@ -49,6 +54,16 @@ const DEMO_SETTINGS: AppSettings = {
   autoManageLogs: true,
   showBeginnerGuide: true,
   hiddenSaves: [],
+  modMeta: {
+    "pathoschild.contentpatcher": {
+      aliasZh: "内容替换底座",
+      tags: ["必装前置"],
+    },
+    "bouhm.npcmaplocations": {
+      aliasZh: "大地图村民位置",
+      tags: ["体验优化", "联机兼容"],
+    },
+  },
 };
 
 const DEMO_ENV: GameEnvironment = {
@@ -203,6 +218,19 @@ export const api = {
     return invoke<string>("toggle_mod_enabled", { folderPath, enable });
   },
 
+  async batchToggleModsEnabled(
+    relativePaths: string[],
+    enable: boolean,
+  ): Promise<BatchToggleResult> {
+    if (!isTauriRuntime()) {
+      return { changedCount: relativePaths.length, skippedCount: 0, errors: [] };
+    }
+    return invoke<BatchToggleResult>("batch_toggle_mods_enabled", {
+      relativePaths,
+      enable,
+    });
+  },
+
   async deleteModFolder(folderPath: string): Promise<void> {
     if (!isTauriRuntime()) return;
     return invoke<void>("delete_mod_folder", { folderPath });
@@ -261,6 +289,157 @@ export const api = {
       };
     }
     return invoke<ModProfile>("create_new_profile", { name, description, icon });
+  },
+
+  async cloneProfile(
+    sourceProfileId: string,
+    name: string,
+    description: string,
+    icon: string,
+  ): Promise<ProfileCloneResult> {
+    if (!isTauriRuntime()) {
+      return {
+        profile: {
+          id: `${sourceProfileId}-copy`,
+          name,
+          folderName: `Mods-${sourceProfileId}-copy`,
+          icon,
+          description,
+          isDefault: false,
+        },
+        copiedFiles: 12,
+        copiedBytes: 245_760,
+      };
+    }
+    return invoke<ProfileCloneResult>("clone_existing_profile", {
+      sourceProfileId,
+      name,
+      description,
+      icon,
+    });
+  },
+
+  async buildProfileShareList(
+    profileId: string,
+    includeDisabled: boolean,
+  ): Promise<ProfileShareList> {
+    if (!isTauriRuntime()) {
+      return {
+        format: "dewshed-modlist",
+        schemaVersion: 1,
+        exportedAt: "2026-12-28 15:00",
+        appVersion: "0.1.1",
+        profileName: "默认农场 (Mods)",
+        profileDescription: "预览分享清单",
+        profileIcon: "shed",
+        mods: DEMO_SCAN.mods
+          .filter((m) => includeDisabled || m.enabled)
+          .map((m) => ({
+            uniqueId: m.uniqueId,
+            name: m.name,
+            author: m.author,
+            version: m.version,
+            enabled: m.enabled,
+            modType: m.modType,
+            updateKeys: m.updateKeys,
+            downloadUrl: `https://smapi.io/mods#${m.uniqueId}`,
+            aliasZh: DEMO_SETTINGS.modMeta[m.uniqueId.toLowerCase()]?.aliasZh || "",
+            tags: DEMO_SETTINGS.modMeta[m.uniqueId.toLowerCase()]?.tags || [],
+          })),
+      };
+    }
+    return invoke<ProfileShareList>("build_profile_share_list", {
+      profileId,
+      includeDisabled,
+    });
+  },
+
+  async exportProfileShareListFile(
+    profileId: string,
+    includeDisabled: boolean,
+    destPath: string,
+  ): Promise<ProfileShareList> {
+    if (!isTauriRuntime()) {
+      return api.buildProfileShareList(profileId, includeDisabled);
+    }
+    return invoke<ProfileShareList>("export_profile_share_list_file", {
+      profileId,
+      includeDisabled,
+      destPath,
+    });
+  },
+
+  async previewShareListImport(
+    targetProfileId: string,
+    source: { filePath?: string; rawJson?: string },
+  ): Promise<ShareListImportPreview> {
+    if (!isTauriRuntime()) {
+      const list = await api.buildProfileShareList(targetProfileId, true);
+      return {
+        list,
+        targetProfileId,
+        targetProfileName: "默认农场 (Mods)",
+        matchedCount: list.mods.length,
+        mismatchCount: 0,
+        copyableCount: 0,
+        missingCount: 0,
+        extraEnabledCount: 0,
+        extraEnabledNames: [],
+        items: list.mods.map((entry) => ({
+          entry,
+          status: "matched",
+          installedVersion: entry.version,
+          installedEnabled: entry.enabled,
+          copySourceProfileName: null,
+        })),
+      };
+    }
+    return invoke<ShareListImportPreview>("preview_share_list_import", {
+      targetProfileId,
+      filePath: source.filePath ?? null,
+      rawJson: source.rawJson ?? null,
+    });
+  },
+
+  async applyShareListImport(params: {
+    targetProfileId: string;
+    list: ProfileShareList;
+    copyFromOtherProfiles: boolean;
+    syncStates: boolean;
+    disableExtras: boolean;
+    importMeta: boolean;
+  }): Promise<ShareListApplyResult> {
+    if (!isTauriRuntime()) {
+      return {
+        copiedCount: 0,
+        enabledCount: 0,
+        disabledCount: 0,
+        metaUpdatedCount: 0,
+        missingCount: 0,
+        warnings: [],
+      };
+    }
+    return invoke<ShareListApplyResult>("apply_share_list_import_to_profile", params);
+  },
+
+  async pickSaveShareListPath(defaultFileName: string): Promise<string | null> {
+    if (!isTauriRuntime()) return null;
+    const selected = await save({
+      title: "导出 DewShed Mod 分享清单 (.json)",
+      defaultPath: defaultFileName,
+      filters: [{ name: "DewShed 分享清单", extensions: ["json"] }],
+    });
+    return typeof selected === "string" ? selected : null;
+  },
+
+  async pickOpenShareListPath(): Promise<string | null> {
+    if (!isTauriRuntime()) return null;
+    const selected = await open({
+      multiple: false,
+      title: "选择要导入的 DewShed Mod 分享清单 (.json)",
+      filters: [{ name: "DewShed 分享清单", extensions: ["json"] }],
+    });
+    return typeof selected === "string" ? selected : null;
   },
 
   async removeProfile(profileId: string, deleteFiles: boolean): Promise<AppSettings> {

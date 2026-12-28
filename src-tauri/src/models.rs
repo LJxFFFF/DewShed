@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 fn default_max_log_size_mb() -> u32 {
@@ -27,6 +28,15 @@ pub struct ModProfile {
     pub is_default: bool,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ModUserMeta {
+    #[serde(default)]
+    pub alias_zh: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -47,6 +57,8 @@ pub struct AppSettings {
     pub show_beginner_guide: bool,
     #[serde(default)]
     pub hidden_saves: Vec<String>,
+    #[serde(default)]
+    pub mod_meta: HashMap<String, ModUserMeta>,
 }
 
 impl Default for AppSettings {
@@ -70,6 +82,7 @@ impl Default for AppSettings {
             auto_manage_logs: true,
             show_beginner_guide: true,
             hidden_saves: Vec::new(),
+            mod_meta: HashMap::new(),
         }
     }
 }
@@ -89,6 +102,7 @@ mod tests {
         }"#;
         let parsed: AppSettings = serde_json::from_str(legacy).unwrap();
         assert!(parsed.hidden_saves.is_empty());
+        assert!(parsed.mod_meta.is_empty());
         assert_eq!(parsed.max_log_size_mb, 5);
         assert!(parsed.auto_manage_logs);
     }
@@ -371,4 +385,89 @@ pub struct SavePerfectionReport {
     pub unmaxed_friends: Vec<VillagerFriendStatus>,
     pub maxed_friends_count: u32,
     pub total_friends_count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchToggleResult {
+    pub changed_count: usize,
+    pub skipped_count: usize,
+    pub errors: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileCloneResult {
+    pub profile: ModProfile,
+    pub copied_files: usize,
+    pub copied_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareModEntry {
+    pub unique_id: String,
+    pub name: String,
+    pub author: String,
+    pub version: String,
+    pub enabled: bool,
+    pub mod_type: String,
+    #[serde(default)]
+    pub update_keys: Vec<String>,
+    #[serde(default)]
+    pub download_url: String,
+    #[serde(default)]
+    pub alias_zh: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileShareList {
+    pub format: String,
+    pub schema_version: u32,
+    pub exported_at: String,
+    pub app_version: String,
+    pub profile_name: String,
+    pub profile_description: String,
+    pub profile_icon: String,
+    pub mods: Vec<ShareModEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareImportItemAnalysis {
+    pub entry: ShareModEntry,
+    /// "matched" | "state_mismatch" | "copyable" | "missing"
+    pub status: String,
+    pub installed_version: Option<String>,
+    pub installed_enabled: Option<bool>,
+    pub copy_source_profile_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareListImportPreview {
+    pub list: ProfileShareList,
+    pub target_profile_id: String,
+    pub target_profile_name: String,
+    pub matched_count: usize,
+    pub mismatch_count: usize,
+    pub copyable_count: usize,
+    pub missing_count: usize,
+    pub extra_enabled_count: usize,
+    pub extra_enabled_names: Vec<String>,
+    pub items: Vec<ShareImportItemAnalysis>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareListApplyResult {
+    pub copied_count: usize,
+    pub enabled_count: usize,
+    pub disabled_count: usize,
+    pub meta_updated_count: usize,
+    pub missing_count: usize,
+    pub warnings: Vec<String>,
 }

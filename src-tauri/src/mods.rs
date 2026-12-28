@@ -7,7 +7,7 @@ use walkdir::WalkDir;
 
 use crate::discovery::normalize_display_path;
 use crate::manifest::parse_manifest_file;
-use crate::models::{ModInfo, ModIssue, ModScanResult};
+use crate::models::{BatchToggleResult, ModInfo, ModIssue, ModScanResult};
 use crate::semver::SmapiVersion;
 
 const KNOWN_FRAMEWORKS: &[&str] = &[
@@ -407,6 +407,86 @@ pub fn toggle_mod(folder_path: &Path, mods_root: &Path, enable: bool) -> Result<
     }
 }
 
+/// Normalizes a mod's relative path by stripping leading `.` from every path segment
+/// so we can reliably locate a mod even if an earlier toggle un-dotted a shared parent group folder.
+pub fn canonical_mod_rel_key(relative_path: &str) -> String {
+    relative_path
+        .replace('\\', "/")
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .map(|s| s.trim_start_matches('.').to_ascii_lowercase())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Batch toggles multiple mods safely (identified by their relative paths at call time).
+/// Re-resolves each mod's current path on disk after each rename so nested group folders
+/// (e.g. `.SVE/SubModA`, `.SVE/SubModB`) never suffer stale-path errors.
+pub fn batch_toggle_mods(
+    mods_root: &Path,
+    relative_paths: &[String],
+    enable: bool,
+) -> BatchToggleResult {
+    let target_keys: HashSet<String> = relative_paths
+        .iter()
+        .map(|p| canonical_mod_rel_key(p))
+        .filter(|k| !k.is_empty())
+        .collect();
+
+    if target_keys.is_empty() {
+        return BatchToggleResult {
+            changed_count: 0,
+            skipped_count: 0,
+            errors: Vec::new(),
+        };
+    }
+
+    let mut ordered_keys: Vec<String> = target_keys.into_iter().collect();
+    // Enable shallowest first; disable deepest first for clean parent/child ordering
+    ordered_keys.sort_by(|a, b| {
+        let da = a.matches('/').count();
+        let db = b.matches('/').count();
+        if enable {
+            da.cmp(&db).then_with(|| a.cmp(b))
+        } else {
+            db.cmp(&da).then_with(|| a.cmp(b))
+        }
+    });
+
+    let mut changed_count = 0usize;
+    let mut skipped_count = 0usize;
+    let mut errors = Vec::new();
+
+    for key in ordered_keys {
+        let scanned = scan_mods(mods_root, None);
+        let found = scanned
+            .mods
+            .into_iter()
+            .find(|m| canonical_mod_rel_key(&m.relative_path) == key);
+
+        let Some(mod_info) = found else {
+            errors.push(format!("未找到目标 Mod 目录: {}", key));
+            continue;
+        };
+
+        if mod_info.enabled == enable {
+            skipped_count += 1;
+            continue;
+        }
+
+        match toggle_mod(&PathBuf::from(&mod_info.folder_path), mods_root, enable) {
+            Ok(_) => changed_count += 1,
+            Err(e) => errors.push(format!("{}: {}", mod_info.name, e)),
+        }
+    }
+
+    BatchToggleResult {
+        changed_count,
+        skipped_count,
+        errors,
+    }
+}
+
 pub fn delete_mod(folder_path: &Path, mods_root: &Path) -> Result<(), String> {
     if !folder_path.exists() {
         return Err(format!("找不到 Mod 目录: {}", folder_path.display()));
@@ -519,5 +599,51 @@ mod tests {
         let barn2 = res2.mods.iter().find(|m| m.unique_id == "Farmer.CuteBarn").unwrap();
         assert_eq!(barn2.issues.len(), 1);
         assert_eq!(barn2.issues[0].code, "missing_dependency");
+    }
+
+    #[test]
+    fn batch_toggles_nested_pack_mods_without_stale_paths() {
+        let dir = tempdir().unwrap();
+        let mods_root = dir.path();
+
+        // Nested disabled pack with two sub-mods
+        let sub_a = mods_root.join(".BigPack").join("SubA");
+        let sub_b = mods_root.join(".BigPack").join("SubB");
+        fs::create_dir_all(&sub_a).unwrap();
+        fs::create_dir_all(&sub_b).unwrap();
+        fs::write(
+            sub_a.join("manifest.json"),
+            r#"{"Name":"Sub A","Author":"Dev","Version":"1.0.0","UniqueID":"Dev.SubA","EntryDll":"A.dll"}"#,
+        )
+        .unwrap();
+        fs::write(
+            sub_b.join("manifest.json"),
+            r#"{"Name":"Sub B","Author":"Dev","Version":"1.0.0","UniqueID":"Dev.SubB","EntryDll":"B.dll"}"#,
+        )
+        .unwrap();
+
+        let initial = scan_mods(mods_root, None);
+        assert_eq!(initial.total_count, 2);
+        assert_eq!(initial.enabled_count, 0);
+
+        let rels: Vec<String> = initial.mods.iter().map(|m| m.relative_path.clone()).collect();
+        let enable_res = batch_toggle_mods(mods_root, &rels, true);
+        assert!(enable_res.errors.is_empty());
+        assert_eq!(enable_res.changed_count + enable_res.skipped_count, 2);
+
+        let after_enable = scan_mods(mods_root, None);
+        assert_eq!(after_enable.enabled_count, 2);
+
+        let rels2: Vec<String> = after_enable
+            .mods
+            .iter()
+            .map(|m| m.relative_path.clone())
+            .collect();
+        let disable_res = batch_toggle_mods(mods_root, &rels2, false);
+        assert!(disable_res.errors.is_empty());
+        assert_eq!(disable_res.changed_count, 2);
+
+        let after_disable = scan_mods(mods_root, None);
+        assert_eq!(after_disable.enabled_count, 0);
     }
 }

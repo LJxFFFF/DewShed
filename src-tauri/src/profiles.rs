@@ -2,8 +2,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use walkdir::WalkDir;
+
 use crate::discovery::{find_smapi_executable, normalize_display_path};
-use crate::models::{AppSettings, ModProfile};
+use crate::models::{AppSettings, ModProfile, ProfileCloneResult};
 
 pub fn settings_file_path() -> PathBuf {
     dirs::config_dir()
@@ -113,6 +115,140 @@ pub fn create_profile(
     Ok(profile)
 }
 
+pub fn clone_profile(
+    settings: &mut AppSettings,
+    source_profile_id: &str,
+    new_name: String,
+    description: String,
+    icon: String,
+    game_path: Option<&Path>,
+) -> Result<ProfileCloneResult, String> {
+    clone_profile_inner(
+        settings,
+        source_profile_id,
+        new_name,
+        description,
+        icon,
+        game_path,
+        true,
+    )
+}
+
+fn clone_profile_inner(
+    settings: &mut AppSettings,
+    source_profile_id: &str,
+    new_name: String,
+    description: String,
+    icon: String,
+    game_path: Option<&Path>,
+    persist: bool,
+) -> Result<ProfileCloneResult, String> {
+    let source = settings
+        .profiles
+        .iter()
+        .find(|p| p.id == source_profile_id)
+        .cloned()
+        .ok_or_else(|| "找不到要克隆的原玩法方案".to_string())?;
+
+    let trimmed = new_name.trim();
+    if trimmed.is_empty() {
+        return Err("新方案名称不能为空".to_string());
+    }
+
+    let slug = slugify_profile_name(trimmed);
+    let mut id = slug.clone();
+    let mut folder_name = format!("Mods-{}", slug);
+    let mut suffix = 2;
+    while settings
+        .profiles
+        .iter()
+        .any(|p| p.id == id || p.folder_name.eq_ignore_ascii_case(&folder_name))
+    {
+        id = format!("{}-{}", slug, suffix);
+        folder_name = format!("Mods-{}-{}", slug, suffix);
+        suffix += 1;
+    }
+
+    let mut copied_files = 0usize;
+    let mut copied_bytes = 0u64;
+
+    if let Some(gp) = game_path {
+        let src_dir = gp.join(&source.folder_name);
+        let dst_dir = gp.join(&folder_name);
+        fs::create_dir_all(&dst_dir).map_err(|e| format!("无法创建克隆目标目录: {}", e))?;
+
+        if src_dir.exists() {
+            let (files, bytes) = copy_dir_recursive(&src_dir, &dst_dir)?;
+            copied_files = files;
+            copied_bytes = bytes;
+        }
+    }
+
+    let profile = ModProfile {
+        id,
+        name: trimmed.to_string(),
+        folder_name,
+        icon: if icon.trim().is_empty() {
+            source.icon
+        } else {
+            icon
+        },
+        description: description.trim().to_string(),
+        is_default: false,
+    };
+
+    settings.profiles.push(profile.clone());
+    if persist {
+        save_settings(settings)?;
+    }
+
+    Ok(ProfileCloneResult {
+        profile,
+        copied_files,
+        copied_bytes,
+    })
+}
+
+pub fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(usize, u64), String> {
+    fs::create_dir_all(dst).map_err(|e| format!("无法创建目录 {}: {}", dst.display(), e))?;
+    let mut files = 0usize;
+    let mut bytes = 0u64;
+
+    for entry in WalkDir::new(src)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| {
+            let name = e.file_name().to_string_lossy();
+            !name.eq_ignore_ascii_case("__MACOSX") && !name.eq_ignore_ascii_case(".git")
+        })
+    {
+        let entry = entry.map_err(|e| format!("遍历目录失败: {}", e))?;
+        let rel = entry
+            .path()
+            .strip_prefix(src)
+            .map_err(|e| format!("解析相对路径失败: {}", e))?;
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
+        let target = dst.join(rel);
+        if entry.file_type().is_dir() {
+            fs::create_dir_all(&target)
+                .map_err(|e| format!("创建子目录失败 {}: {}", target.display(), e))?;
+        } else if entry.file_type().is_file() {
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)
+                    .map_err(|e| format!("创建上级目录失败: {}", e))?;
+            }
+            let copied = fs::copy(entry.path(), &target)
+                .map_err(|e| format!("复制文件失败 ({}): {}", rel.display(), e))?;
+            files += 1;
+            bytes += copied;
+        }
+    }
+
+    Ok((files, bytes))
+}
+
 pub fn delete_profile(
     settings: &mut AppSettings,
     profile_id: &str,
@@ -218,5 +354,47 @@ fn slugify_profile_name(name: &str) -> String {
         format!("profile-{:06x}", hash & 0x00ff_ffff)
     } else {
         collapsed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn clones_profile_with_enabled_disabled_mods_and_configs() {
+        let dir = tempdir().unwrap();
+        let gp = dir.path();
+        let src_mods = gp.join("Mods");
+        let enabled_mod = src_mods.join("NPCMap");
+        let disabled_mod = src_mods.join(".OldUI");
+        fs::create_dir_all(&enabled_mod).unwrap();
+        fs::create_dir_all(&disabled_mod).unwrap();
+        fs::write(enabled_mod.join("manifest.json"), r#"{"Name":"NPC Map"}"#).unwrap();
+        fs::write(enabled_mod.join("config.json"), r#"{"Scale":1.2}"#).unwrap();
+        fs::write(disabled_mod.join("manifest.json"), r#"{"Name":"Old UI"}"#).unwrap();
+
+        let mut settings = AppSettings::default();
+        let res = clone_profile_inner(
+            &mut settings,
+            "default",
+            "联机副本".to_string(),
+            "与好友联机使用".to_string(),
+            "chicken".to_string(),
+            Some(gp),
+            false,
+        )
+        .unwrap();
+
+        assert_eq!(res.copied_files, 3);
+        assert!(res.copied_bytes > 0);
+        assert_eq!(settings.profiles.len(), 2);
+
+        let dst_mods = gp.join(&res.profile.folder_name);
+        assert!(dst_mods.join("NPCMap").join("config.json").exists());
+        assert!(dst_mods.join(".OldUI").join("manifest.json").exists());
+        // Source remains untouched
+        assert!(src_mods.join("NPCMap").join("config.json").exists());
     }
 }

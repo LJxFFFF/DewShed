@@ -1,20 +1,28 @@
 import React from "react";
 import {
   ArrowUpCircle,
+  Check,
   ExternalLink,
   FolderOpen,
   Settings2,
+  Tag,
   Trash2,
   Wrench,
 } from "lucide-react";
-import type { ModInfo, ModUpdateInfo } from "../types/mod";
+import type { ModInfo, ModUpdateInfo, ModUserMeta } from "../types/mod";
 import { SlimeWarningIcon } from "./PixelIcons";
 
 interface ModCardProps {
   mod: ModInfo;
+  meta?: ModUserMeta;
   updateInfo?: ModUpdateInfo;
   busy: boolean;
+  batchMode: boolean;
+  selected: boolean;
+  onToggleSelect: (mod: ModInfo) => void;
   onToggle: (mod: ModInfo) => void;
+  onEditMeta: (mod: ModInfo) => void;
+  onTagClick: (tag: string) => void;
   onOpenConfig: (mod: ModInfo) => void;
   onOpenFolder: (path: string) => void;
   onDeleteRequest: (mod: ModInfo) => void;
@@ -54,9 +62,15 @@ const TYPE_META: Record<
 
 export const ModCard: React.FC<ModCardProps> = ({
   mod,
+  meta,
   updateInfo,
   busy,
+  batchMode,
+  selected,
+  onToggleSelect,
   onToggle,
+  onEditMeta,
+  onTagClick,
   onOpenConfig,
   onOpenFolder,
   onDeleteRequest,
@@ -65,99 +79,168 @@ export const ModCard: React.FC<ModCardProps> = ({
 }) => {
   const typeMeta = TYPE_META[mod.modType] || TYPE_META.unknown;
   const hasErrors = mod.issues.some((i) => i.severity === "error");
+  const aliasZh = meta?.aliasZh?.trim() || "";
+  const tags = meta?.tags ?? [];
 
   return (
     <div
       className="wood-panel relative flex flex-col gap-2.5 p-4 transition-all"
       style={{
         opacity: mod.enabled ? 1 : 0.72,
-        borderColor: hasErrors
-          ? "var(--berry-red)"
-          : updateInfo?.hasUpdate
-            ? "var(--honey-gold)"
-            : "var(--wood-border)",
+        borderColor:
+          batchMode && selected
+            ? "var(--grass-green)"
+            : hasErrors
+              ? "var(--berry-red)"
+              : updateInfo?.hasUpdate
+                ? "var(--honey-gold)"
+                : "var(--wood-border)",
+        boxShadow:
+          batchMode && selected
+            ? "0 0 0 2px rgba(88, 166, 56, 0.3), 0 4px 0 var(--wood-border-dark)"
+            : undefined,
       }}
     >
-      {/* Top Row: Title, Badges, Toggle */}
+      {/* Top Row: Optional Checkbox, Title / Chinese Alias, Badges, Toggle */}
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3
-              className="truncate text-base font-extrabold"
-              style={{ color: "var(--ink-primary)" }}
-            >
-              {mod.name}
-            </h3>
-
-            <span
-              className="pixel-mono rounded px-1.5 py-0.5 text-xs font-bold"
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          {batchMode && (
+            <button
+              type="button"
+              onClick={() => onToggleSelect(mod)}
+              aria-label={selected ? "取消选中此 Mod" : "选中此 Mod"}
+              className="mt-0.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-sm transition-colors"
               style={{
-                backgroundColor: "var(--parchment-soft)",
-                border: "1px solid var(--wood-border)",
-                color: "var(--ink-secondary)",
+                backgroundColor: selected
+                  ? "var(--grass-green)"
+                  : "var(--parchment-soft)",
+                border: `2px solid ${
+                  selected ? "var(--grass-green-dark)" : "var(--wood-border)"
+                }`,
+                color: "#fff",
               }}
             >
-              v{mod.version}
-            </span>
+              {selected && <Check size={13} strokeWidth={3} />}
+            </button>
+          )}
 
-            <span
-              className="rounded px-2 py-0.5 text-[11px] font-bold"
-              style={{ backgroundColor: typeMeta.bg, color: typeMeta.color }}
-              title={typeMeta.tip}
-            >
-              {typeMeta.label}
-            </span>
+          <div
+            className={`min-w-0 flex-1 ${batchMode ? "cursor-pointer" : ""}`}
+            onClick={batchMode ? () => onToggleSelect(mod) : undefined}
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3
+                className="truncate text-base font-extrabold"
+                style={{ color: "var(--ink-primary)" }}
+                title={aliasZh ? `${aliasZh} (${mod.name})` : mod.name}
+              >
+                {aliasZh || mod.name}
+              </h3>
 
-            {mod.groupName && (
+              {aliasZh && (
+                <span
+                  className="truncate text-xs font-semibold"
+                  style={{ color: "var(--ink-muted)" }}
+                >
+                  ({mod.name})
+                </span>
+              )}
+
               <span
-                className="rounded px-2 py-0.5 text-[11px] font-semibold"
+                className="pixel-mono rounded px-1.5 py-0.5 text-xs font-bold"
                 style={{
                   backgroundColor: "var(--parchment-soft)",
+                  border: "1px solid var(--wood-border)",
                   color: "var(--ink-secondary)",
                 }}
               >
-                合集: {mod.groupName}
+                v{mod.version}
               </span>
-            )}
 
-            {!mod.enabled && (
               <span
                 className="rounded px-2 py-0.5 text-[11px] font-bold"
-                style={{
-                  backgroundColor: "rgba(120, 100, 80, 0.2)",
-                  color: "var(--ink-muted)",
-                }}
+                style={{ backgroundColor: typeMeta.bg, color: typeMeta.color }}
+                title={typeMeta.tip}
               >
-                已停用
+                {typeMeta.label}
               </span>
-            )}
 
-            {updateInfo?.hasUpdate && updateInfo.latestVersion && (
-              <button
-                type="button"
-                onClick={() =>
-                  updateInfo.updateUrl && onOpenUpdateUrl(updateInfo.updateUrl)
-                }
-                className="flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold transition-transform hover:scale-105"
-                style={{
-                  backgroundColor: "var(--honey-gold)",
-                  color: "#3d1f0a",
-                  border: "1px solid var(--honey-gold-dark)",
-                }}
-                title="点击前往下载页面获取最新版"
-              >
-                <ArrowUpCircle size={12} />
-                <span>新版 v{updateInfo.latestVersion}</span>
-              </button>
-            )}
-          </div>
+              {mod.groupName && (
+                <span
+                  className="rounded px-2 py-0.5 text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: "var(--parchment-soft)",
+                    color: "var(--ink-secondary)",
+                  }}
+                >
+                  合集: {mod.groupName}
+                </span>
+              )}
 
-          <div
-            className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs"
-            style={{ color: "var(--ink-muted)" }}
-          >
-            <span>作者: {mod.author}</span>
-            <span className="pixel-mono opacity-85">{mod.uniqueId}</span>
+              {!mod.enabled && (
+                <span
+                  className="rounded px-2 py-0.5 text-[11px] font-bold"
+                  style={{
+                    backgroundColor: "rgba(120, 100, 80, 0.2)",
+                    color: "var(--ink-muted)",
+                  }}
+                >
+                  已停用
+                </span>
+              )}
+
+              {updateInfo?.hasUpdate && updateInfo.latestVersion && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (updateInfo.updateUrl) onOpenUpdateUrl(updateInfo.updateUrl);
+                  }}
+                  className="flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold transition-transform hover:scale-105"
+                  style={{
+                    backgroundColor: "var(--honey-gold)",
+                    color: "#3d1f0a",
+                    border: "1px solid var(--honey-gold-dark)",
+                  }}
+                  title="点击前往下载页面获取最新版"
+                >
+                  <ArrowUpCircle size={12} />
+                  <span>新版 v{updateInfo.latestVersion}</span>
+                </button>
+              )}
+            </div>
+
+            <div
+              className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              <span>作者: {mod.author}</span>
+              <span className="pixel-mono opacity-85">{mod.uniqueId}</span>
+            </div>
+
+            {tags.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {tags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTagClick(tag);
+                    }}
+                    className="cursor-pointer rounded px-2 py-0.5 text-[11px] font-bold transition-opacity hover:opacity-85"
+                    style={{
+                      backgroundColor: "rgba(230, 162, 53, 0.22)",
+                      color: "var(--ink-primary)",
+                      border: "1px solid rgba(196, 134, 34, 0.45)",
+                    }}
+                    title={`按标签「#${tag}」筛选`}
+                  >
+                    #{tag}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -278,6 +361,15 @@ export const ModCard: React.FC<ModCardProps> = ({
         </span>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onEditMeta(mod)}
+            className="pixel-btn pixel-btn-wood px-2.5 py-1 text-xs"
+            title="给这个 Mod 写中文备注名或添加自定义分类标签"
+          >
+            <Tag size={12} />
+            <span>{aliasZh || tags.length > 0 ? "改备注" : "备注/标签"}</span>
+          </button>
           {mod.hasConfig && mod.configPath && (
             <button
               type="button"
